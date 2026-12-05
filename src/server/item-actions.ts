@@ -21,6 +21,7 @@ const itemSchema = z.object({
   tipo: z.string().min(1, "Escolha o tipo.").max(64),
   grupo: optId,
   ativo: z.string().optional(),
+  vendavel: z.string().optional(),
   estoque_minimo: zDecimal("Estoque mínimo"),
   estoque_maximo: zDecimal("Estoque máximo"),
   local_padrao: optId,
@@ -71,7 +72,7 @@ export async function saveItemAction(_: ActionState, fd: FormData): Promise<Acti
       if (!tp) throw new RuleError("Escolha um tipo de item válido.");
       if (!id && d.modo_codigo === "auto") code = await codeFromPrefix(tx, d.grupo);
       const values = {
-        name: d.descricao, complement: d.complemento, unit: d.unidade, typeId: d.tipo, type: tp.kind, groupId: d.grupo, active: d.ativo === "on",
+        name: d.descricao, complement: d.complemento, unit: d.unidade, typeId: d.tipo, type: tp.kind, groupId: d.grupo, active: d.ativo === "on", sellable: d.vendavel === "on",
         minStock: d.estoque_minimo, maxStock: d.estoque_maximo, defaultLocationId: d.local_padrao, stockAddress: d.endereco,
         defaultSupplierId: d.fornecedor_padrao, leadDays: d.prazo_entrega, minPurchaseQty: d.lote_minimo,
         cost: d.custo, salePrice: d.preco_venda, ncm: d.ncm || null, cest: d.cest || null, origin: d.origem, gtin: d.gtin,
@@ -142,15 +143,15 @@ export async function saveBomAction(input: z.input<typeof bomSchema>): Promise<A
 // ------------------------------------------------------------------------------------
 // Fornecedores do item
 // ------------------------------------------------------------------------------------
-export async function saveItemSupplierAction(input: { itemId: string; partnerId: string; supplierCode?: string; lastPrice?: number; leadDays?: number | null }): Promise<ActionState> {
+export async function saveItemSupplierAction(input: { itemId: string; partnerId: string; supplierCode?: string; supplierName?: string; lastPrice?: number; leadDays?: number | null }): Promise<ActionState> {
   const s = await act(["itens", "compras"]);
   if (!s) return NO_ACCESS;
   if (!input.itemId || !input.partnerId) return { error: "Escolha o fornecedor." };
   try {
     await s.tx((tx) => tx.insert(E.itemSuppliers).values({
-      tenantId: s.tenant.id, itemId: input.itemId, partnerId: input.partnerId, supplierCode: input.supplierCode?.slice(0, 40) || null,
+      tenantId: s.tenant.id, itemId: input.itemId, partnerId: input.partnerId, supplierCode: input.supplierCode?.slice(0, 40) || null, supplierName: input.supplierName?.trim().slice(0, 200) || null,
       lastPrice: String(Math.max(0, Number(input.lastPrice) || 0)), leadDays: input.leadDays ?? null,
-    }).onConflictDoUpdate({ target: [E.itemSuppliers.tenantId, E.itemSuppliers.itemId, E.itemSuppliers.partnerId], set: { supplierCode: input.supplierCode?.slice(0, 40) || null, lastPrice: String(Math.max(0, Number(input.lastPrice) || 0)), leadDays: input.leadDays ?? null } }));
+    }).onConflictDoUpdate({ target: [E.itemSuppliers.tenantId, E.itemSuppliers.itemId, E.itemSuppliers.partnerId], set: { supplierCode: input.supplierCode?.slice(0, 40) || null, supplierName: input.supplierName?.trim().slice(0, 200) || null, lastPrice: String(Math.max(0, Number(input.lastPrice) || 0)), leadDays: input.leadDays ?? null } }));
   } catch (err) {
     return { error: ruleMsg(err) };
   }
@@ -169,7 +170,7 @@ export async function deleteItemSupplierAction(id: string): Promise<ActionState>
 export type PickRow = { id: string; code: string; name: string; unit: string; type: string; typeName: string; group: string; price: number; cost: number; balance: number; active: boolean };
 const pickSchema = z.object({
   q: z.string().max(80).default(""), groupId: z.string().max(64).default(""), typeId: z.string().max(64).default(""),
-  kinds: z.array(z.string()).max(6).optional(), page: z.number().int().min(1).max(500).default(1), exclude: z.string().max(64).optional(),
+  kinds: z.array(z.string()).max(6).optional(), sellable: z.boolean().optional(), page: z.number().int().min(1).max(500).default(1), exclude: z.string().max(64).optional(),
 });
 export async function searchItemsAction(input: z.input<typeof pickSchema>): Promise<{ rows: PickRow[]; total: number; groups: [string, string][]; types: [string, string][] } | { error: string }> {
   const s = await act(["itens", "comercial", "compras", "producao", "estoque"]);
@@ -185,6 +186,7 @@ export async function searchItemsAction(input: z.input<typeof pickSchema>): Prom
     if (d.groupId) conds.push(inGroupTree(d.groupId));
     if (d.typeId) conds.push(eq(E.items.typeId, d.typeId));
     if (d.kinds?.length) conds.push(inArray(E.items.type, d.kinds as never[]));
+    if (d.sellable) conds.push(eq(E.items.sellable, true));
     if (d.exclude) conds.push(ne(E.items.id, d.exclude));
     const where = and(...conds);
     const rows = await tx.select({ i: E.items, g: E.itemGroups.name, t: E.itemTypes.name }).from(E.items)

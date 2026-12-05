@@ -40,28 +40,36 @@ export async function WorksPage({ searchParams }: { searchParams: Promise<SP> })
       aTot: sql<string>`(select coalesce(sum(p.qty),0)::text from assembly_parts p join assemblies a on a.id = p.assembly_id where a.production_order_id = "production_orders"."id")`,
       aDone: sql<string>`(select coalesce(sum(least(p.qty_done, p.qty)),0)::text from assembly_parts p join assemblies a on a.id = p.assembly_id where a.production_order_id = "production_orders"."id")` })
       .from(E.productionOrders).innerJoin(E.productionStages, eq(E.productionStages.id, E.productionOrders.stageId)).where(sql`${E.productionStages.kind} <> 'cancelada'`);
-    const soIds = [...new Set(ops.map((x) => x.o.salesOrderId).filter(Boolean) as string[])];
-    const sos = soIds.length ? await tx.select({ o: E.salesOrders, cli: sql<string | null>`${cliOf}"sales_orders"."partner_id")` }).from(E.salesOrders).where(sql`${E.salesOrders.id} in (${sql.join(soIds.map((i) => sql`${i}`), sql`, `)})`) : [];
+    // toda venda com montagem é uma obra (aprovada ou já faturada)
+    const sos = await tx.select({ o: E.salesOrders, cli: sql<string | null>`${cliOf}"sales_orders"."partner_id")` }).from(E.salesOrders)
+      .where(sql`${E.salesOrders.hasAssembly} and ${E.salesOrders.status} in ('APROVADO', 'FATURADO')`);
     return { meas, ops, sos };
   });
   const hoje = today();
   const works: Work[] = [];
   const prodOf = (list: typeof d.ops) => ({ done: list.reduce((a, x) => a + Math.min(N(x.o.qtyProduced), N(x.o.qty)), 0), tot: list.reduce((a, x) => a + N(x.o.qty), 0) });
   const asmOf = (list: typeof d.ops) => ({ done: list.reduce((a, x) => a + N(x.aDone), 0), tot: list.reduce((a, x) => a + N(x.o.qty), 0) });
-  const used = new Set<string>();
+  const used = new Set<string>(), usedM = new Set<string>();
+  const GENERIC = ["Montagem no cliente", "Retirada na fábrica", "Entrega no cliente", "Retira na fábrica"];
+  for (const { o, cli } of d.sos) {
+    const ms = d.meas.filter((x) => x.m.salesOrderId === o.id);
+    ms.forEach((x) => usedM.add(x.m.id));
+    const ops = d.ops.filter((x) => x.o.salesOrderId === o.id || ms.some((m) => m.m.id === x.o.measurementId));
+    ops.forEach((x) => used.add(x.o.id));
+    const place = o.deliveryPlace && !GENERIC.includes(o.deliveryPlace) ? o.deliveryPlace : null;
+    works.push({ key: `s${o.id}`, href: ms.length && !ops.length ? `/medicoes/${ms[0].m.id}` : `/pedidos/${o.id}`, title: place ?? ms[0]?.m.work ?? ops.find((x) => x.o.work)?.o.work ?? `Pedido ${o.number}`, client: cli,
+      kind: `Pedido ${o.number}${ms.length ? ` · medição ${ms.map((m) => m.m.number).join(", ")}` : ""}`, due: o.deliveryDate,
+      meas: ms.length ? { done: ms.reduce((a, m) => a + m.done, 0), tot: ms.reduce((a, m) => a + m.tot, 0) } : null, prod: prodOf(ops), asm: asmOf(ops), ops: ops.length, late: false });
+  }
   for (const { m, cli, tot, done } of d.meas) {
-    const ops = d.ops.filter((x) => x.o.measurementId === m.id);
+    if (usedM.has(m.id)) continue;
+    const ops = d.ops.filter((x) => x.o.measurementId === m.id && !used.has(x.o.id));
     ops.forEach((x) => used.add(x.o.id));
     works.push({ key: `m${m.id}`, href: `/medicoes/${m.id}`, title: m.work, client: cli, kind: `Medição ${m.number}`, due: m.dueDate, meas: { done, tot }, prod: prodOf(ops), asm: asmOf(ops), ops: ops.length, late: false });
   }
-  for (const { o, cli } of d.sos) {
-    const ops = d.ops.filter((x) => x.o.salesOrderId === o.id && !used.has(x.o.id));
-    if (!ops.length) continue;
-    ops.forEach((x) => used.add(x.o.id));
-    const hasAsm = o.hasAssembly || ops.some((x) => N(x.aTot) > 0);
-    works.push({ key: `s${o.id}`, href: `/pedidos/${o.id}`, title: ops.find((x) => x.o.work)?.o.work ?? `Pedido ${o.number}`, client: cli, kind: `Pedido ${o.number}${o.deliveryPlace ? ` · ${o.deliveryPlace}` : ""}`, due: o.deliveryDate,
-      meas: null, prod: prodOf(ops), asm: hasAsm ? asmOf(ops) : null, ops: ops.length, late: false });
-  }
+  // OPs de venda sem montagem não são obra
+  const soNoAsm = new Set(d.ops.filter((x) => x.o.salesOrderId && !d.sos.some((s2) => s2.o.id === x.o.salesOrderId)).map((x) => x.o.id));
+  soNoAsm.forEach((x) => used.add(x));
   // OPs com obra informada, sem medição e sem pedido
   const byWork = new Map<string, typeof d.ops>();
   for (const x of d.ops) if (!used.has(x.o.id) && x.o.work) byWork.set(x.o.work, [...(byWork.get(x.o.work) ?? []), x]);
@@ -91,7 +99,7 @@ export async function WorksPage({ searchParams }: { searchParams: Promise<SP> })
   );
   return (
     <>
-      <PageHead title="Acompanhamento de obras" sub="Em que ponto está cada obra e cliente: medição (locais medidos), produção (peças produzidas) e montagem (peças montadas). O total é a média das etapas."
+      <PageHead title="Obras" sub="Em que ponto está cada obra e cliente: medição (locais medidos), produção (peças produzidas) e montagem (peças montadas). O total é a média das etapas."
         actions={<PrintButton />} />
       <div className="kpis k4">
         <Kpi value={cnt.and} label="Obras em andamento" />
@@ -246,7 +254,7 @@ export async function ProdReport({ by, searchParams }: { by: "funcionario" | "se
   }
   return (
     <>
-      <PageHead title={title} sub={`${sub} Período de ${fmtD(de)} a ${fmtD(ate)}.`} actions={<PrintButton />} />
+      <PageHead title={title} meta={`Período de ${fmtD(de)} a ${fmtD(ate)}`} actions={<PrintButton />} />
       <div className="kpis k4">
         <Kpi value={h1(H)} label="Horas trabalhadas" />
         <Kpi value={kg(KF)} label="Peso produzido" />

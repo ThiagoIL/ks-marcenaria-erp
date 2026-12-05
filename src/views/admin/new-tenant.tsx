@@ -7,7 +7,7 @@ export async function AdminNewTenant() {
   await requireAdmin();
   return (
     <>
-      <div className="ph"><div><Link className="back" href="/empresas">‹ Empresas</Link><h1>Nova empresa</h1><p>Cria a base da empresa e o primeiro administrador dela, com uma senha provisória.</p></div></div>
+      <div className="ph"><div><Link className="back" href="/empresas">‹ Empresas</Link><h1>Nova empresa</h1></div></div>
       <section className="panel" style={{ maxWidth: 760 }}>
         <div className="pb">
           <Form action={createTenantAction}>

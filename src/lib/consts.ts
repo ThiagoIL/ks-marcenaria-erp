@@ -1,5 +1,5 @@
 /** Listas fixas do sistema (servidor e navegador). */
-export const PARTNER_KINDS = ["Cliente", "Fornecedor", "Transportadora", "Prestador de serviço"] as const;
+export const PARTNER_KINDS = ["Cliente", "Fornecedor", "Parceiro", "Transportadora", "Prestador de serviço"] as const;
 export const IND_IE: [string, string][] = [["1", "Contribuinte do ICMS"], ["2", "Contribuinte isento"], ["9", "Não contribuinte"]];
 export const REGIMES = ["Simples Nacional", "MEI", "Lucro Presumido", "Lucro Real"];
 export const SO_STATUS: Record<string, { label: string; color: string }> = {

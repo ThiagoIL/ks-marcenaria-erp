@@ -2,13 +2,16 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 
-/** Cabeçalho de página: título, descrição e ações. */
-export function PageHead({ title, sub, back, actions, children }: { title: ReactNode; sub?: ReactNode; back?: { href: string; label: string }; actions?: ReactNode; children?: ReactNode }) {
+/**
+ * Cabeçalho de página: título e ações. As páginas não têm subtítulo (o `sub` é ignorado);
+ * `meta` é a linha de dados das telas de detalhe (código, cliente, OP…).
+ */
+export function PageHead({ title, meta, back, actions, children }: { title: ReactNode; sub?: ReactNode; meta?: ReactNode; back?: { href: string; label: string }; actions?: ReactNode; children?: ReactNode }) {
   return (
     <>
       {back && <Link className="back" href={back.href}>{back.label}</Link>}
       <div className="ph">
-        <div><h1>{title}</h1>{sub && <p>{sub}</p>}{children}</div>
+        <div><h1>{title}</h1>{meta && <p>{meta}</p>}{children}</div>
         {actions && <div className="acts">{actions}</div>}
       </div>
     </>

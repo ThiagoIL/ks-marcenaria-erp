@@ -19,7 +19,7 @@ export async function AdminTenants({ searchParams }: { searchParams: Promise<{ q
     .from(tenants).where(conds.length ? and(...conds) : undefined).orderBy(asc(tenants.name)).limit(500);
   return (
     <>
-      <div className="ph"><div><h1>Empresas</h1><p>Cada empresa tem os dados isolados das demais e é acessada pelo próprio subdomínio.</p></div>
+      <div className="ph"><div><h1>Empresas</h1></div>
         <div className="acts"><Link className="btn btn-primary" href="/empresas/nova">Nova empresa</Link></div></div>
       <form className="bar" role="search">
         <input type="search" name="q" defaultValue={q} placeholder="Nome, subdomínio ou CNPJ" aria-label="Buscar empresa" />

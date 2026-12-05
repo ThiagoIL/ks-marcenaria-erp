@@ -158,6 +158,29 @@ abrir `http://demo.localhost:3000`.
   - Helpers compartilhados da produção (`copyBom`, `firstStage`, `syncOrderProduction`, campos personalizados) saíram de
     `production-actions.ts` para `src/server/production-common.ts` (server-only).
 
+- **Terceiro lote (dez/2026, migração 0013):**
+  - **Sem subtítulos nas páginas**: `PageHead` ignora `sub`; só as telas de detalhe mostram a linha de dados com `meta`
+    (código do item, cliente/pedido da OP…). Não volte a colocar descrições nas páginas.
+  - **Local de entrega do pedido**: não existe mais o cadastro “Locais de entrega” no Comercial. O pedido pergunta “Tem montagem?”;
+    com montagem, o local é a montagem no cliente (campo opcional com o nome/endereço da obra; vazio grava “Montagem no cliente”);
+    sem montagem, pergunta “Retirada na fábrica?” (grava “Retirada na fábrica” ou “Entrega no cliente”). A tabela
+    `delivery_places` continua (pesquisa de obra no pedido de compra).
+  - **Pedido com montagem = obra**: ao aprovar, `syncOrderMeasurement` (production-common) abre a medição “Em aberto” com os itens
+    do pedido em “A definir”; se o pedido sai de aprovado ou perde a montagem, a medição sem OP é apagada. Na fila da produção
+    o pedido aparece com “Aguardando medição” (sem Gerar OP); as OPs saem da medição liberada.
+  - **Obras e montagens** juntas no menu (abas Obras e Montagens). A página de obras parte das vendas com montagem
+    (aprovadas ou faturadas), mais medições avulsas e OPs com obra sem pedido.
+  - **Indicação no pedido** (`referrer_id`, `referral_type` PCT|VALOR, `referral_amount`): parceiro = cadastro com o papel
+    “Parceiro” (novo em `PARTNER_KINDS`). No faturamento vira conta a pagar “Comissão de indicação” (cancelada com a nota).
+  - **Item vendável** (`items.sellable`): só os vendáveis aparecem na pesquisa de itens do pedido de venda (`ItemPicker sellable`).
+  - **Códigos externos dos itens**: `item_suppliers.supplier_name` + código, por fornecedor; o pedido de compra mostra
+    “No fornecedor: nome · cód.” conforme o fornecedor escolhido (`supplierCodesAction`) e na impressão.
+  - **Versão de celular para o apontador** (`Shell mobile` → `MobileShell`): sem menu lateral, abas fixas embaixo;
+    `src/app/manifest.ts` permite “Adicionar à tela inicial” (abre em /apontar).
+  - Filtro de **data de necessidade** (de/até) nas OPs. Título “Clientes” (era “Clientes e fornecedores”).
+  - Corrigido: linha marcada na pesquisa de itens usava a classe `sel` (a mesma do campo de seleção) e desmontava a tabela;
+    agora é `picked`.
+
 ## Próximos passos sugeridos
 - Emissão real de NF-e (provedor) quando for necessário.
 - Importação de cadastros por planilha (o leitor `src/lib/sheet.ts` já existe; usado em medições e OPs).

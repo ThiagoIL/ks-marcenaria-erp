@@ -33,7 +33,7 @@ export default async function SistemaLayout({ children }: { children: React.Reac
     const nav = access.pointer ? POINTER_NAV : TENANT_NAV.filter((m) => !m.perm || (m.perm === "admin" ? access.isAdmin : access.mods[m.perm] !== "nenhum"));
     const readOnly = Object.entries(access.mods).filter(([, l]) => l === "ver").map(([k]) => k);
     return (
-        <Shell nav={nav} context={t.name} logo={await logoUrl(t.id)} user={s.user} readOnly={readOnly} bell
+        <Shell nav={nav} context={t.name} logo={await logoUrl(t.id)} user={s.user} readOnly={readOnly} bell mobile={!!access.pointer}
           roleLabel={access.profileName && !access.isAdmin ? access.profileName : ROLE_LABEL[s.user.role]}>
           {children}
         </Shell>

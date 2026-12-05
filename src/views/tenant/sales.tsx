@@ -135,8 +135,9 @@ export async function SalesNew({ searchParams }: { searchParams: Promise<SP> }) 
   const o = await editorOptions(s);
   const cli = sp.cliente ? await partnerRef(s, sp.cliente) : null;
   const data: SOData = {
-    status: "PROPOSTA", stageId: o.stages.find((x) => x.kind === "PROPOSTA")?.id ?? "", hasAssembly: false, productionStatus: null, partnerId: cli?.id ?? "", partnerLabel: cli?.label ?? "", salespersonId: cli?.salespersonId ?? "", issueDate: today(), deliveryDate: "", deliveryPlace: cli?.place ?? "",
+    status: "PROPOSTA", stageId: o.stages.find((x) => x.kind === "PROPOSTA")?.id ?? "", hasAssembly: false, productionStatus: null, partnerId: cli?.id ?? "", partnerLabel: cli?.label ?? "", salespersonId: cli?.salespersonId ?? "", issueDate: today(), deliveryDate: "", deliveryPlace: "Retirada na fábrica",
     paymentMethodId: o.methods.find(([, n]) => n === "Boleto")?.[0] ?? "", paymentTermId: "", installments: [], discount: 0, freight: 0, notes: "", internalNotes: "", custom: {}, lines: [],
+    referrerId: "", referrerLabel: "", referralType: "PCT", referralAmount: 0,
   };
   return (
     <>
@@ -158,7 +159,8 @@ export async function SalesEdit({ params }: { params: Promise<{ id: string }> })
     const nfs = await tx.select().from(E.invoices).where(eq(E.invoices.salesOrderId, id));
     const [p] = await tx.select({ id: E.partners.id, name: E.partners.name, trade: E.partners.tradeName }).from(E.partners).where(eq(E.partners.id, so.partnerId));
     const files = await loadAttachments(tx, "sales_order", id);
-    return { so, lines, ops, nfs, p, files };
+    const [ref] = so.referrerId ? await tx.select({ name: E.partners.name, trade: E.partners.tradeName }).from(E.partners).where(eq(E.partners.id, so.referrerId)) : [];
+    return { so, lines, ops, nfs, p, files, ref };
   });
   if (!d) notFound();
   const { so } = d;
@@ -174,6 +176,7 @@ export async function SalesEdit({ params }: { params: Promise<{ id: string }> })
     issueDate: so.issueDate, deliveryDate: so.deliveryDate ?? "", deliveryPlace: so.deliveryPlace ?? "", paymentMethodId: so.paymentMethodId ?? "", paymentTermId: so.paymentTermId ?? "",
     installments: so.installments, discount: Number(so.discount), freight: Number(so.freight), notes: so.notes ?? "", internalNotes: so.internalNotes ?? "", custom: so.custom,
     lines: d.lines.map(({ l, i }) => ({ key: l.id, itemId: i.id, code: i.code, name: i.name, unit: i.unit, qty: Number(l.qty), price: Number(l.price), discountPct: Number(l.discountPct), notes: l.notes ?? "" })),
+    referrerId: so.referrerId ?? "", referrerLabel: d.ref ? (d.ref.trade || d.ref.name) : "", referralType: so.referralType === "VALOR" ? "VALOR" : "PCT", referralAmount: Number(so.referralAmount ?? 0),
   };
   const sg = o.stages.find((x) => x.id === so.stageId) ?? o.stages.find((x) => x.kind === so.status);
   const st = sg ? { label: sg.name, color: sg.color } : SO_STATUS[so.status];

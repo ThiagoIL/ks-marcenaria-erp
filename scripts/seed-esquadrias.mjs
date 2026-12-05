@@ -134,12 +134,14 @@ try {
     ["cl01", ["Cliente"], "PJ", "13.141.516/0001", "Construtora Ponta Negra Ltda", "Construtora Ponta Negra", "Natal", "RN", "obras@cpnegra.com.br", "(84) 3219-7070", "(84) 99630-1122", "constr", "Av. Eng. Roberto Freire, 1776", "Capim Macio", "59090-000", "2408102"],
     ["cl02", ["Cliente"], "PJ", "24.252.627/0001", "Atlântico Empreendimentos Imobiliários Ltda", "Atlântico Empreendimentos", "Natal", "RN", "suprimentos@atlanticoemp.com.br", "(84) 3342-8800", "", "constr", "Av. Prudente de Morais, 4200", "Lagoa Nova", "59064-630", "2408102"],
     ["cl03", ["Cliente"], "PJ", "35.363.738/0001", "Condomínio Residencial Jardins do Lago", "Jardins do Lago", "Parnamirim", "RN", "sindico@jardinsdolago.com.br", "(84) 3644-2020", "(84) 98877-1010", "comerc", "Rua das Garças, 300", "Nova Parnamirim", "59150-000", "2403251"],
-    ["cl04", ["Cliente"], "PJ", "46.474.849/0001", "Beatriz Menezes Arquitetura Ltda", "Beatriz Menezes Arquitetura", "Natal", "RN", "projetos@bmenezes.arq.br", "(84) 3206-5151", "(84) 99911-2233", "arq", "Rua Mossoró, 512", "Tirol", "59020-090", "2408102"],
+    ["cl04", ["Cliente", "Parceiro"], "PJ", "46.474.849/0001", "Beatriz Menezes Arquitetura Ltda", "Beatriz Menezes Arquitetura", "Natal", "RN", "projetos@bmenezes.arq.br", "(84) 3206-5151", "(84) 99911-2233", "arq", "Rua Mossoró, 512", "Tirol", "59020-090", "2408102"],
     ["cl05", ["Cliente"], "PJ", "57.585.950/0001", "Clínica Bem Viver Ltda", "Clínica Bem Viver", "Natal", "RN", "adm@clinicabemviver.com.br", "(84) 3222-4545", "", "comerc", "Rua Apodi, 410", "Cidade Alta", "59025-000", "2408102"],
     ["cl06", ["Cliente"], "PF", "123.456.789-09", "Ricardo Albuquerque Lima", null, "Parnamirim", "RN", "ricardo.lima@email.com", "", "(84) 98822-4455", "resid", "Rua dos Cajueiros, 88", "Cotovelo", "59160-000", "2403251"],
     ["cl07", ["Cliente"], "PF", "987.654.321-00", "Juliana Freitas Rocha", null, "Natal", "RN", "juliana.rocha@email.com", "", "(84) 99655-7788", "resid", "Rua Pedro Fonseca Filho, 1200, apto 702", "Ponta Negra", "59090-080", "2408102"],
     ["cl08", ["Cliente"], "PJ", "68.696.061/0001", "Hotel Praia Dourada Ltda", "Hotel Praia Dourada", "Natal", "RN", "manutencao@praiadourada.com.br", "(84) 3219-9000", "", "comerc", "Via Costeira, 2500", "Ponta Negra", "59090-001", "2408102"],
     ["cl09", ["Cliente"], "PJ", "79.707.172/0001", "Vidraçaria Central de Mossoró Ltda", "Vidraçaria Central", "Mossoró", "RN", "compras@vidracariacentral.com.br", "(84) 3316-1212", "", "revenda", "Av. Alberto Maranhão, 1500", "Centro", "59600-000", "2408003"],
+    ["pa01", ["Parceiro"], "PF", "321.654.987-01", "Marcos Vinícius Teixeira", null, "Natal", "RN", "marcos.corretor@email.com", "", "(84) 99876-5432", null, "Av. Romualdo Galvão, 1500", "Lagoa Nova", "59056-100", "2408102"],
+    ["pa02", ["Parceiro"], "PJ", "15.253.545/0001", "Construir Engenharia e Projetos Ltda", "Construir Engenharia", "Natal", "RN", "contato@construireng.com.br", "(84) 3206-9090", "", null, "Rua Jaguarari, 2200", "Lagoa Nova", "59064-500", "2408102"],
     ["f01", ["Fornecedor"], "PJ", "80.818.283/0001", "Extrusa Nordeste Alumínio Ltda", "Extrusa Nordeste", "Cabo de Santo Agostinho", "PE", "vendas@extrusane.com.br", "(81) 3521-4000", "", null, "Rod. PE-60, km 10", "Distrito Industrial", "54500-000", "2602902"],
     ["f02", ["Fornecedor"], "PJ", "91.929.394/0001", "Temperados Potiguar Vidros Ltda", "Temperados Potiguar", "Natal", "RN", "pedidos@temperadospotiguar.com.br", "(84) 3213-7070", "", null, "Rua do Vidro, 45", "Felipe Camarão", "59072-000", "2408102"],
     ["f03", ["Fornecedor"], "PJ", "10.203.040/0001", "Ferragens Esquadria Comércio Ltda", "Ferragens Esquadria", "Recife", "PE", "comercial@ferragensesq.com.br", "(81) 3445-2121", "", null, "Av. Mascarenhas de Morais, 3000", "Imbiribeira", "51150-000", "2611606"],
@@ -238,7 +240,7 @@ try {
     COST[k] = cost; UNIT[k] = unit; NAME[k] = name;
     IT[k] = await ins("items", { code, name, complement, groupId: GS[g] ?? G[g], unit, typeId: T[t].id, type: T[t].kind, minStock: min, maxStock: pa || t === "SA" ? 0 : min * 3, defaultLocationId: L[loc], cost,
       salePrice: pa ? price(k) : k.startsWith("v") ? r2(cost * 1.7) : k.startsWith("a") ? r2(cost * 1.9) : 0, ncm: NCM[k] ?? null, defaultSupplierId: pa || t === "SA" ? null : P[FP(k)], leadDays: pa || t === "SA" ? null : k.startsWith("p") ? 15 : 7,
-      netWeight: weight ?? null, grossWeight: weight ? r2(weight * 1.08) : null });
+      netWeight: weight ?? null, grossWeight: weight ? r2(weight * 1.08) : null, sellable: pa || k.startsWith("v") || k.startsWith("a") || k === "e3" });
     if (!pa && t !== "SA") await ins("item_suppliers", { itemId: IT[k], partnerId: P[FP(k)], lastPrice: cost, leadDays: k.startsWith("p") ? 15 : 7 });
   }
   for (const [k, b] of Object.entries(BOMS)) {
@@ -272,7 +274,7 @@ try {
   for (const [n, days] of [["À vista", [0]], ["28 dias", [28]], ["30 dias", [30]], ["30/60", [30, 60]], ["30/60/90", [30, 60, 90]], ["Entrada + 2x", [0, 30, 60]], ["Entrada + 3x", [0, 30, 60, 90]]]) PT[n] = { id: await ins("payment_terms", { name: n, days }), days };
   const CAT = {};
   for (const n of ["Venda de esquadrias", "Instalação", "Outras receitas"]) CAT[n] = await ins("fin_categories", { name: n, kind: "RECEBER" });
-  for (const n of ["Perfis de alumínio", "Vidros", "Acessórios", "Beneficiamento (pintura e anodização)", "Folha de pagamento", "Energia", "Aluguel", "Impostos", "Frete", "Outras despesas"]) CAT[n] = await ins("fin_categories", { name: n, kind: "PAGAR" });
+  for (const n of ["Perfis de alumínio", "Vidros", "Acessórios", "Beneficiamento (pintura e anodização)", "Folha de pagamento", "Energia", "Aluguel", "Impostos", "Frete", "Comissão de indicação", "Outras despesas"]) CAT[n] = await ins("fin_categories", { name: n, kind: "PAGAR" });
   const BK = await ins("bank_accounts", { name: "Banco do Brasil · conta movimento", bank: "Banco do Brasil", agency: "3795-8", account: "21456-0", initialBalance: 160000, initialDate: D(-120) });
   const BK2 = await ins("bank_accounts", { name: "Caixa da fábrica", bank: "Caixa interno", initialBalance: 2500, initialDate: D(-120) });
   const SIT = {};
@@ -409,17 +411,18 @@ try {
   let pv = 500, opn = 200, nf = 3100, asmN = 40;
   const conds = [["Entrada + 3x", "PIX"], ["30/60/90", "Boleto"], ["Entrada + 2x", "Transferência"], ["30/60", "Boleto"]];
   const spOf = (cli) => (["cl04", "cl06", "cl07"].includes(cli) ? ["marina", "Marina Souza"] : ["carlos", "Carlos Andrade"]);
-  async function order({ cli, lines, status, prod, issue, delivery, k = 0, place, stage, assembly = true, cor = "Branco", arq = null }) {
+  async function order({ cli, lines, status, prod, issue, delivery, k = 0, place, stage, assembly = true, cor = "Branco", arq = null, ref = null }) {
     const number = ++pv;
     const total = r2(lines.reduce((a, [, q, pr, d = 0]) => a + q * pr * (1 - d / 100), 0));
     const [cn, pmn] = conds[k % 4];
     const [spk, spn] = spOf(cli);
     const id = await ins("sales_orders", { number, status, stageId: SS[stage ?? status], hasAssembly: assembly, productionStatus: prod, partnerId: P[cli], salespersonId: SP[spk], salespersonName: spn, issueDate: issue, deliveryDate: delivery,
-      deliveryPlace: place ?? (assembly ? null : "Retira na fábrica"), paymentMethodId: PM[pmn], paymentTermId: PT[cn].id, installments: parc(total, PT[cn].days, issue), total, approvedAt: status === "PROPOSTA" ? null : issue,
-      custom: { [CF.ent]: assembly ? "Instalado na obra" : "Retira na fábrica", [CF.cor]: cor, ...(arq ? { [CF.arq]: arq } : {}) } });
+      deliveryPlace: place ?? (assembly ? "Montagem no cliente" : "Retirada na fábrica"), paymentMethodId: PM[pmn], paymentTermId: PT[cn].id, installments: parc(total, PT[cn].days, issue), total, approvedAt: status === "PROPOSTA" ? null : issue,
+      custom: { [CF.ent]: assembly ? "Instalado na obra" : "Retira na fábrica", [CF.cor]: cor, ...(arq ? { [CF.arq]: arq } : {}) },
+      referrerId: ref ? P[ref[0]] : null, referralType: ref ? ref[1] : null, referralAmount: ref ? ref[2] : null });
     let pos = 0;
     for (const [it, q, pr, d = 0] of lines) await ins("sales_order_items", { orderId: id, itemId: IT[it], qty: q, price: pr, discountPct: d, position: pos++ });
-    return { id, number, total, terms: PT[cn].days, pm: PM[pmn] };
+    return { id, number, total, terms: PT[cn].days, pm: PM[pmn], ref };
   }
   const order_ = ["s1", "s2", "s3", "s4", "s5", "s6", "s7"];
   const rep = (o) => ins("production_reports", { userName: "Produção", ...o });
@@ -470,6 +473,12 @@ try {
         status: paid ? "PAGO" : "ABERTO", paidAt: paid ? x.due : null, paidAmount: paid ? x.value : null, bankAccountId: paid ? BK : null, paymentMethodId: o.pm, installment: `${x.n}/${ps.length}`, originType: "NF", originId: id, originNumber: String(number), responsibleId: late ? RSP : null, situationId: late ? SIT["Aguardando aprovação"] : null });
     }
     await c.query("update sales_orders set installments = $1 where id = $2", [JSON.stringify(ps), o.id]);
+    if (o.ref) {
+      const val = o.ref[1] === "VALOR" ? o.ref[2] : r2((o.total * o.ref[2]) / 100);
+      const due = addD(date, 30); const paid = due < TODAY;
+      await ins("fin_titles", { kind: "PAGAR", description: `Comissão de indicação · Pedido ${o.number} · NF ${number}`, document: `NF ${number}`, partnerId: P[o.ref[0]], categoryId: CAT["Comissão de indicação"], issueDate: date, dueDate: due, amount: val,
+        status: paid ? "PAGO" : "ABERTO", paidAt: paid ? due : null, paidAmount: paid ? val : null, bankAccountId: paid ? BK : null, paymentMethodId: PM.PIX, installment: "1/1", originType: "NF", originId: id, originNumber: String(number) });
+    }
   }
   // montagem (instalação) com árvore de locais; peças montadas viram apontamentos de montagem
   async function asm({ op: o, name, cli, address, resp, start, due, completed = null, notes = null, qty = 1, locs }) {
@@ -499,6 +508,7 @@ try {
     if (k % 4 === 1) lines.push(["e3", 4, 39.9]);
     const inst = cli !== "cl09";
     const o = await order({ cli, lines, status: "FATURADO", stage: conc < -20 ? "ENTREGUE" : "FATURADO", prod: "PRODUZIDO", issue: D(conc - 30), delivery: D(conc + 5), k, assembly: inst, cor,
+      ref: cli === "cl06" || cli === "cl07" ? ["pa01", "PCT", 5] : cli === "cl08" && it === "pg" ? ["pa02", "VALOR", 800] : null,
       place: HW[cli] ?? null, arq: cli === "cl04" ? "Beatriz Menezes" : null });
     histOps.push({ ...(await op({ so: o.id, cli, it, qty, stage: "s7", need: D(conc + 1 - (k % 3 === 0 ? 3 : 0)), start: D(conc - 20), resp: "p1", wc: "c3", produced: qty, completed: D(conc), created: D(conc - 26), pin: cor,
       work: HW[cli] ?? null })), cli, conc, qty, inst });
@@ -513,15 +523,17 @@ try {
   const liveOps = [];
   for (const [k, [cli, it, qty, st, need, resp, wc, prio, cor, place]] of live.entries()) {
     const produced = st === "s6" ? Math.floor(qty / 2) : 0;
-    const o = await order({ cli, lines: [[it, qty, price(it)]], status: "APROVADO", prod: "EM_PRODUCAO", assembly: cli !== "cl09", issue: D(Math.min(need - 25, -6)), delivery: D(need), k, place, cor, arq: cli === "cl04" ? "Beatriz Menezes" : null });
+    const o = await order({ cli, lines: [[it, qty, price(it)]], status: "APROVADO", prod: "EM_PRODUCAO", assembly: cli !== "cl09", issue: D(Math.min(need - 25, -6)), delivery: D(need), k, place, cor, arq: cli === "cl04" ? "Beatriz Menezes" : null,
+      ref: cli === "cl06" ? ["pa01", "PCT", 5] : cli === "cl08" ? ["cl04", "PCT", 3] : null });
     liveOps.push({ ...(await op({ so: o.id, cli, it, qty, stage: st, need: D(need), start: D(Math.min(need - 18, -4)), resp, wc, prio, produced, created: D(Math.min(need - 25, -6)), work: place, pin: cor })), cli, place });
   }
   for (const [i, sk, w, pk] of [[1, "s4", "c3", "p4"], [6, "s4", "c3", "p6"], [4, "s5", "c4", "p5"]])
     await ins("time_entries", { productionOrderId: liveOps[i].id, stageId: S[sk], workCenterId: C[w], memberId: PE[pk], date: TODAY, start: "07:00", end: null, breakMinutes: 0, hours: 0, notes: "Em andamento" });
 
   // aprovados aguardando a decisão da produção, venda sem produção e orçamentos
-  await order({ cli: "cl05", lines: [["j2", 3, price("j2")], ["pc2", 1, price("pc2")]], status: "APROVADO", prod: "PENDENTE", issue: D(-2), delivery: D(30), k: 0, place: PLACES.clin });
-  await order({ cli: "cl03", lines: [["gc", 18, price("gc")]], status: "APROVADO", prod: "PENDENTE", issue: D(-1), delivery: D(28), k: 1, place: PLACES.jard });
+  // aprovados com montagem: aguardam a medição (as medições 1 e 2 abaixo são destes pedidos)
+  const soClin = await order({ cli: "cl05", lines: [["j4", 2, price("j4")], ["j2", 2, price("j2")], ["mx", 1, price("mx")], ["pc2", 1, price("pc2")]], status: "APROVADO", prod: "PENDENTE", issue: D(-8), delivery: D(30), k: 0, place: PLACES.clin, ref: ["pa02", "PCT", 4] });
+  const soJard = await order({ cli: "cl03", lines: [["j2", 9, price("j2")], ["mx", 3, price("mx")], ["pc2", 3, price("pc2")]], status: "APROVADO", prod: "PENDENTE", issue: D(-7), delivery: D(40), k: 1, place: PLACES.jard });
   await order({ cli: "cl09", lines: [["v04", 12, r2(COST.v04 * 1.7)], ["a01", 80, r2(COST.a01 * 1.9)], ["e3", 24, 39.9]], status: "APROVADO", prod: "NAO_NECESSITA", issue: D(-3), delivery: D(2), k: 2, assembly: false });
   const prop1 = await order({ cli: "cl02", lines: [["j2", 48, price("j2"), 5], ["pc4", 24, price("pc4"), 5], ["mx", 24, price("mx"), 5]], status: "PROPOSTA", stage: "NEGOC", prod: null, issue: D(-3), delivery: D(75), k: 1, place: "Edifício Atlântico Prime · Torre B" });
   await order({ cli: "cl04", lines: [["fc", 60, price("fc")], ["gc", 22, price("gc")]], status: "PROPOSTA", prod: null, issue: D(-12), delivery: D(60), k: 3, cor: "Preto fosco", arq: "Beatriz Menezes", place: "Loja conceito · Av. Hermes da Fonseca" });
@@ -547,12 +559,12 @@ try {
     jard.push([fl, "Janela do banheiro", "mx", 600, 600, "Fumê 6 mm", "Branco", fl === "Térreo"]);
     jard.push([fl, "Porta da sacada", "pc2", 1600, 2100, "Temperado 10 mm", "Branco", fl === "Térreo"]);
   }
-  await meas(1, "cl03", PLACES.jard, "Rua das Garças, 300 · Parnamirim/RN", "MEDINDO", D(40), jard);
+  await meas(1, "cl03", PLACES.jard, "Rua das Garças, 300 · Parnamirim/RN", "MEDINDO", D(40), jard, soJard.id, D(-5));
   // 2) liberada, pronta para gerar as OPs
-  await meas(2, "cl05", PLACES.clin, "Rua Apodi, 410 · Cidade Alta · Natal/RN", "LIBERADA", D(25), [
+  await meas(2, "cl05", PLACES.clin, "Rua Apodi, 410 · Cidade Alta · Natal/RN", "LIBERADA", D(30), [
     ["Térreo", "Recepção · Janela 1", "j4", 2000, 1200, "Laminado 8 mm", "Branco", true], ["Térreo", "Recepção · Janela 2", "j4", 2000, 1200, "Laminado 8 mm", "Branco", true],
     ["Térreo", "Consultório 1", "j2", 1500, 1200, "Incolor 6 mm", "Branco", true], ["Térreo", "Consultório 2", "j2", 1500, 1200, "Incolor 6 mm", "Branco", true],
-    ["Térreo", "Banheiro PNE", "mx", 600, 600, "Fumê 6 mm", "Branco", true], ["Térreo", "Porta de entrada", "pc2", 1600, 2100, "Temperado 10 mm", "Branco", true]]);
+    ["Térreo", "Banheiro PNE", "mx", 600, 600, "Fumê 6 mm", "Branco", true], ["Térreo", "Porta de entrada", "pc2", 1600, 2100, "Temperado 10 mm", "Branco", true]], soClin.id, D(-4));
   // 3) em produção: medição → OPs → instalação com romaneio
   const primeSo = await order({ cli: "cl02", lines: [["j2", 6, price("j2")], ["pc4", 3, price("pc4")]], status: "APROVADO", prod: "EM_PRODUCAO", issue: D(-30), delivery: D(12), k: 3, place: PLACES.prime });
   const primeRows = [];

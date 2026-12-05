@@ -14,7 +14,7 @@ import { fmtD, today } from "@/lib/dates";
 
 type SP = Record<string, string | undefined>;
 export const MEAS_ST: Record<string, { label: string; color: string }> = {
-  MEDINDO: { label: "Em medição", color: "#E0601A" }, LIBERADA: { label: "Liberada para produção", color: "#1E3A5F" },
+  MEDINDO: { label: "Em aberto", color: "#E0601A" }, LIBERADA: { label: "Liberada para produção", color: "#1E3A5F" },
   PRODUCAO: { label: "Em produção", color: "#2E7D4F" }, CANCELADA: { label: "Cancelada", color: "#B3261E" },
 };
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -43,7 +43,7 @@ export async function MeasurementsList({ searchParams }: { searchParams: Promise
       <PageHead title="Medições" sub="Antes da fabricação: meça cada produto em cada local da obra (andar, Janela 1, 2…). A medição liberada gera as OPs e vira a estrutura da montagem."
         actions={s.edit && <BtnLink href="/medicoes/nova" primary icon="plus">Nova medição</BtnLink>} />
       <FilterBar right={<span className="count">{rows.length} {rows.length === 1 ? "medição" : "medições"}</span>}
-        tabs={<FilterTabs name="st" value={st === "MEDINDO" ? "" : st} options={[{ v: "", label: "Em medição", n: cnt("MEDINDO") }, { v: "LIBERADA", label: "Liberadas", n: cnt("LIBERADA") },
+        tabs={<FilterTabs name="st" value={st === "MEDINDO" ? "" : st} options={[{ v: "", label: "Em aberto", n: cnt("MEDINDO") }, { v: "LIBERADA", label: "Liberadas", n: cnt("LIBERADA") },
           { v: "PRODUCAO", label: "Em produção", n: cnt("PRODUCAO") }, { v: "CANCELADA", label: "Canceladas" }, { v: "todas", label: "Todas" }]} />}>
         <div className="search"><Icon name="search" size={16} /><input type="search" name="q" defaultValue={sp.q ?? ""} placeholder="Nº, obra, endereço ou cliente" aria-label="Buscar medição" /></div>
       </FilterBar>
@@ -120,7 +120,7 @@ export async function MeasurementPage({ params }: { params: Promise<{ id: string
   return (
     <>
       <PageHead title={`Medição ${m.number} · ${m.work}`} back={{ href: "/medicoes", label: "Medições" }}
-        sub={[d.p?.n, d.so ? `Pedido ${d.so.n}` : null, m.address, `medida em ${fmtD(m.date)}`].filter(Boolean).join(" · ")}
+        meta={[d.p?.n, d.so ? `Pedido ${d.so.n}` : null, m.address, `medida em ${fmtD(m.date)}`].filter(Boolean).join(" · ")}
         actions={<>
           <StatusBadge color={MEAS_ST[st].color} label={MEAS_ST[st].label} />
           <BtnLink href={`/producao/obras?q=${encodeURIComponent(m.work)}`} icon="chart">Acompanhamento</BtnLink>

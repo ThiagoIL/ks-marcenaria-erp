@@ -69,12 +69,12 @@ export async function TenantEditItem({ params }: { params: Promise<{ id: string 
   const fab = item.type === "PRODUTO_ACABADO" || item.type === "SEMIACABADO";
   return (
     <>
-      <PageHead title={item.name} sub={`Código ${item.code}${item.complement ? " · " + item.complement : ""}`} back={{ href: "/itens", label: "Itens" }}
+      <PageHead title={item.name} meta={`Código ${item.code}${item.complement ? " · " + item.complement : ""}`} back={{ href: "/itens", label: "Itens" }}
         actions={s.edit && <ActionButton className="btn btn-danger" confirm={`Excluir o item ${item.code}? Itens com movimentação não podem ser excluídos.`} action={deleteItemAction.bind(null, item.id)}><Icon name="trash" size={16} /> Excluir</ActionButton>} />
       <div className="sheet">
         <ItemForm {...o} item={item} group={d.group} canEdit={s.edit} extra={{ balance: `${fmtQty(balanceOf(d.bal, id))} ${item.unit}`, avgCost: fmtMoney(d.costs.get(id)) }} />
         <ItemSuppliers itemId={id} canEdit={s.edit} suppliers={o.suppliers}
-          rows={d.sups.map((x) => ({ id: x.s.id, partnerId: x.s.partnerId, name: x.n, supplierCode: x.s.supplierCode, lastPrice: Number(x.s.lastPrice), leadDays: x.s.leadDays }))} />
+          rows={d.sups.map((x) => ({ id: x.s.id, partnerId: x.s.partnerId, name: x.n, supplierCode: x.s.supplierCode, supplierName: x.s.supplierName, lastPrice: Number(x.s.lastPrice), leadDays: x.s.leadDays }))} />
         {fab ? (
           <BomEditor itemId={id} unit={item.unit} canEdit={s.edit} showCost={s.access.costs} salePrice={Number(item.salePrice)}
             centers={d.centers.map((c) => ({ id: c.id, name: c.name, costPerHour: Number(c.c) }))}

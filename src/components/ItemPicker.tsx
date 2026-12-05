@@ -13,9 +13,9 @@ const qf = (v: number) => (Number.isInteger(v) ? v.toLocaleString("pt-BR") : v.t
  * Tela de pesquisa de itens: abre por cima do documento, com busca, filtros de grupo e tipo,
  * e permite marcar vários itens com a quantidade de cada um.
  */
-export function ItemPicker({ onPick, onClose, title = "Selecionar itens", priceLabel = "Preço", priceOf = (r) => r.price, kinds, exclude, single }: {
+export function ItemPicker({ onPick, onClose, title = "Selecionar itens", priceLabel = "Preço", priceOf = (r) => r.price, kinds, exclude, single, sellable }: {
   onPick: (rows: Picked[]) => void; onClose: () => void; title?: string; priceLabel?: string; priceOf?: (r: PickRow) => number;
-  kinds?: string[]; exclude?: string; single?: boolean;
+  kinds?: string[]; exclude?: string; single?: boolean; sellable?: boolean;
 }) {
   const [q, setQ] = useState("");
   const [groupId, setGroup] = useState("");
@@ -30,7 +30,7 @@ export function ItemPicker({ onPick, onClose, title = "Selecionar itens", priceL
   useEffect(() => {
     let live = true;
     const t = setTimeout(async () => {
-      const r = await searchItemsAction({ q, groupId, typeId, page, kinds: kk ? kk.split(",") : undefined, exclude });
+      const r = await searchItemsAction({ q, groupId, typeId, page, kinds: kk ? kk.split(",") : undefined, exclude, sellable });
       if (!live) return;
       if ("error" in r) setErr(r.error); else { setErr(""); setData(r); }
     }, 220);
@@ -65,7 +65,7 @@ export function ItemPicker({ onPick, onClose, title = "Selecionar itens", priceL
               {data.rows.map((r) => {
                 const on = sel.get(r.id);
                 return (
-                  <tr key={r.id} className={`click${on ? " sel" : ""}`} onClick={(e) => { if ((e.target as HTMLElement).closest("input")) return; toggle(r); }}>
+                  <tr key={r.id} className={`click${on ? " picked" : ""}`} onClick={(e) => { if ((e.target as HTMLElement).closest("input")) return; toggle(r); }}>
                     {!single && <td><input type="checkbox" checked={!!on} onChange={() => toggle(r)} aria-label={`Selecionar ${r.name}`} /></td>}
                     <td className="code">{r.code}</td>
                     <td className="desc">{r.name}<div className="muted" style={{ fontSize: 12, fontWeight: 400 }}>{r.typeName}</div></td>

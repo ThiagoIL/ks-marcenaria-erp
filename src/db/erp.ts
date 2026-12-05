@@ -142,6 +142,8 @@ export const items = pgTable("items", {
   /** comportamento herdado do tipo (fabricável, matéria-prima…) */
   type: itemTypeEnum("type").notNull().default("MATERIA_PRIMA"),
   typeId: text("type_id"),
+  /** aparece na pesquisa de itens do pedido de venda */
+  sellable: boolean("sellable").notNull().default(true),
   groupId: text("group_id"),
   active: boolean("active").notNull().default(true),
   // estoque
@@ -193,6 +195,8 @@ export const itemSuppliers = pgTable("item_suppliers", {
   itemId: text("item_id").notNull(),
   partnerId: text("partner_id").notNull(),
   supplierCode: text("supplier_code"),
+  /** nome do item no fornecedor (código externo) */
+  supplierName: text("supplier_name"),
   lastPrice: qty("last_price").notNull().default("0"),
   leadDays: integer("lead_days"),
 }, (t) => [
@@ -475,7 +479,12 @@ export const salesOrders = pgTable("sales_orders", {
   custom: jsonb("custom").$type<Record<string, string>>().notNull().default({}),
   crmDealId: text("crm_deal_id"),
   approvedAt: day("approved_at"),
+  /** indicação: parceiro que indicou e a comissão (PCT = % do total, VALOR = valor fixo) */
+  referrerId: text("referrer_id"),
+  referralType: text("referral_type"),
+  referralAmount: money("referral_amount"),
 }, (t) => [
+  fk("sales_orders_referrer_fk", t.tenantId, t.referrerId, () => partners),
   tid("sales_orders_tid_uq", t),
   uniqueIndex("sales_orders_number_uq").on(t.tenantId, t.number),
   index("sales_orders_issue_idx").on(t.tenantId, t.issueDate),

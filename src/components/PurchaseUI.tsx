@@ -2,12 +2,12 @@
 import Link from "next/link";
 import { PickField, PlaceField, Sel } from "./SearchPicker";
 import { searchPartnersAction } from "@/server/search-actions";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Icon } from "./Icon";
 import { Modal, useRun } from "./client";
 import { ItemPicker } from "./ItemPicker";
 import { toast } from "./Toast";
-import { concludeQuotationAction, createQuotationAction, receivePurchaseAction, savePurchaseOrderAction, saveQuotationAction, saveRequestAction, setPurchaseStageAction } from "@/server/purchase-actions";
+import { concludeQuotationAction, createQuotationAction, receivePurchaseAction, savePurchaseOrderAction, saveQuotationAction, saveRequestAction, setPurchaseStageAction, supplierCodesAction } from "@/server/purchase-actions";
 import { docTotals, installments, r2, today, type Inst } from "@/lib/dates";
 
 type Opt = [string, string];
@@ -176,6 +176,15 @@ export function PurchaseOrderEditor({ data, suppliers, methods, terms, stages, f
   const [d, setD] = useState(data);
   const [manual, setManual] = useState(!!data.id && data.installments.length > 0);
   const [pick, setPick] = useState(false);
+  // códigos externos: como o fornecedor escolhido chama cada item
+  const [codes, setCodes] = useState<Record<string, { name: string | null; code: string | null; price: number }>>({});
+  const itemKey = [...new Set(d.lines.map((l) => l.itemId))].sort().join(",");
+  useEffect(() => {
+    let live = true;
+    if (!d.partnerId || !itemKey) { setCodes({}); return; }
+    supplierCodesAction(d.partnerId, itemKey.split(",")).then((r) => { if (live) setCodes(r); });
+    return () => { live = false; };
+  }, [d.partnerId, itemKey]);
   const { run, pending } = useRun();
   const received = ["RECEBIDO", "RECEBIDO_PARCIAL"].includes(d.status);
   const ro = !canEdit || received || d.status === "CANCELADO";
@@ -229,7 +238,7 @@ export function PurchaseOrderEditor({ data, suppliers, methods, terms, stages, f
         <div className="tbl solo items-t" style={{ border: 0, borderRadius: 0 }}><table>
           <thead><tr><th>Código</th><th>Item</th><th>Un.</th><th className="num" style={{ width: 110 }}>Qtd.</th><th className="num" style={{ width: 130 }}>Custo unit.</th><th className="num" style={{ width: 90 }}>Desc. %</th><th className="num">Total</th><th className="num">Recebido</th><th style={{ width: 40 }} /></tr></thead>
           <tbody>{d.lines.length ? d.lines.map((l) => (
-            <tr key={l.key}><td className="code">{l.code}</td><td className="desc">{l.name}</td><td>{l.unit}</td>
+            <tr key={l.key}><td className="code">{l.code}</td><td className="desc">{l.name}{(codes[l.itemId]?.name || codes[l.itemId]?.code) && <div className="t-sub">No fornecedor: {[codes[l.itemId].name, codes[l.itemId].code && `cód. ${codes[l.itemId].code}`].filter(Boolean).join(" · ")}</div>}</td><td>{l.unit}</td>
               <td><input type="number" min={0} step="any" value={l.qty} disabled={ro} onChange={(e) => set({ lines: d.lines.map((x) => x.key === l.key ? { ...x, qty: Number(e.target.value) || 0 } : x) })} aria-label="Quantidade" /></td>
               <td><input type="number" min={0} step="any" value={l.price} disabled={ro} onChange={(e) => set({ lines: d.lines.map((x) => x.key === l.key ? { ...x, price: Number(e.target.value) || 0 } : x) })} aria-label="Custo" /></td>
               <td><input type="number" min={0} max={100} step="any" value={l.discountPct} disabled={ro} onChange={(e) => set({ lines: d.lines.map((x) => x.key === l.key ? { ...x, discountPct: Number(e.target.value) || 0 } : x) })} aria-label="Desconto" /></td>

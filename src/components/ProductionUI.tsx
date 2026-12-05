@@ -325,7 +325,7 @@ export function OutputForm({ opId, left, unit, locations, defaultLocation }: { o
 
 export function AssemblyFromOp({ opId, free, unit, defaultName, team, due, partnerId, place }: { opId: string; free: number; unit: string; defaultName: string; team: Opt[]; due: string | null; partnerId?: string | null; place?: string }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState({ qty: String(free), name: defaultName, address: place && place !== "Retira na fábrica" ? place : "", responsibleId: "", dueDate: due ?? "" });
+  const [f, setF] = useState({ qty: String(free), name: defaultName, address: place && !["Retira na fábrica", "Retirada na fábrica", "Entrega no cliente", "Montagem no cliente"].includes(place) ? place : "", responsibleId: "", dueDate: due ?? "" });
   const { run, pending } = useRun();
   return (
     <>

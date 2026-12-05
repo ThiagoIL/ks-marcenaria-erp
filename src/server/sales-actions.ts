@@ -5,6 +5,7 @@ import { act, NO_ACCESS } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import * as E from "@/db/erp";
 import { nextNumber, ruleMsg, RuleError, stageIdFor } from "./common";
+import { syncOrderMeasurement } from "./production-common";
 import type { Tx } from "@/lib/db";
 import { docTotals, isDate, today } from "@/lib/dates";
 import type { ActionState } from "@/lib/action";
@@ -29,6 +30,9 @@ const soSchema = z.object({
   notes: z.string().max(4000).optional().nullable(),
   internalNotes: z.string().max(4000).optional().nullable(),
   custom: z.record(z.string().max(64), z.string().max(500)).default({}),
+  referrerId: z.string().max(64).optional().nullable(),
+  referralType: z.enum(["PCT", "VALOR"]).default("PCT"),
+  referralAmount: num.min(0).default(0),
   items: z.array(z.object({ itemId: z.string().max(64), qty: num.positive("Quantidade deve ser maior que zero."), price: num.min(0), discountPct: num.min(0).max(100), notes: z.string().max(300).optional().nullable() })).max(500),
 });
 export type SOInput = z.input<typeof soSchema>;
@@ -69,7 +73,13 @@ export async function saveSalesOrderAction(input: SOInput): Promise<ActionState 
         deliveryPlace: d.deliveryPlace?.trim() || null, paymentMethodId: d.paymentMethodId || null, paymentTermId: d.paymentTermId || null,
         installments: d.installments, discount: String(d.discount), freight: String(d.freight), total: String(t.total),
         notes: d.notes?.trim() || null, internalNotes: d.internalNotes?.trim() || null, custom,
+        referrerId: d.referrerId || null, referralType: d.referrerId ? d.referralType : null, referralAmount: d.referrerId ? String(d.referralAmount) : null,
       };
+      if (d.referrerId) {
+        const [ref] = await tx.select({ k: E.partners.kinds }).from(E.partners).where(eq(E.partners.id, d.referrerId)).limit(1);
+        if (!ref) throw new RuleError("Parceiro da indicação não encontrado.");
+        if (d.referralType === "PCT" && d.referralAmount > 100) throw new RuleError("A comissão não pode passar de 100%.");
+      }
       if (id) {
         const [cur] = await tx.select().from(E.salesOrders).where(eq(E.salesOrders.id, id)).limit(1).for("update");
         if (!cur) throw new RuleError("Pedido não encontrado.");
@@ -88,6 +98,7 @@ export async function saveSalesOrderAction(input: SOInput): Promise<ActionState 
         id = r.id;
       }
       await tx.insert(E.salesOrderItems).values(d.items.map((i, k) => ({ tenantId: s.tenant.id, orderId: id, itemId: i.itemId, qty: String(i.qty), price: String(i.price), discountPct: String(i.discountPct), notes: i.notes?.trim() || null, position: k })));
+      await syncOrderMeasurement(tx, s.tenant.id, id);
     });
   } catch (err) {
     return { error: ruleMsg(err) };
@@ -114,6 +125,7 @@ async function changeStatus(tx: Tx, id: string, status: Status, stageId?: string
         productionStatus: status === "APROVADO" ? (cur.productionStatus ?? "PENDENTE") : status === "PROPOSTA" ? null : cur.productionStatus,
         approvedAt: status === "APROVADO" ? (cur.approvedAt ?? today()) : cur.approvedAt,
       }).where(eq(E.salesOrders.id, id));
+      await syncOrderMeasurement(tx, cur.tenantId, id);
       return cur.number;
 }
 

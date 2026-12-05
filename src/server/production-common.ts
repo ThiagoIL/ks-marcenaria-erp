@@ -83,3 +83,32 @@ export async function opUnitWeights(tx: Tx): Promise<Map<string, number>> {
   return out;
 }
 export { toNum as customNum };
+
+/**
+ * Pedido com montagem: ao aprovar, abre a medição da obra (com os itens do pedido para o medidor distribuir pelos locais).
+ * Se o pedido deixa de estar aprovado ou deixa de ter montagem, a medição aberta sem OP é apagada.
+ */
+export async function syncOrderMeasurement(tx: Tx, tenantId: string, orderId: string) {
+  const [so] = await tx.select().from(E.salesOrders).where(eq(E.salesOrders.id, orderId)).limit(1);
+  if (!so) return;
+  const ms = await tx.select({ id: E.measurements.id, status: E.measurements.status,
+    ops: sql<number>`(select count(*)::int from production_orders o where o.measurement_id = "measurements"."id")` })
+    .from(E.measurements).where(eq(E.measurements.salesOrderId, orderId));
+  const want = so.hasAssembly && so.status === "APROVADO";
+  if (!want) {
+    if (so.status === "FATURADO") return;
+    for (const m of ms) if (!m.ops && m.status !== "CANCELADA") await tx.delete(E.measurements).where(eq(E.measurements.id, m.id));
+    return;
+  }
+  if (ms.some((m) => m.status !== "CANCELADA")) return;
+  const [cli] = await tx.select({ n: sql<string>`coalesce(${E.partners.tradeName}, ${E.partners.name})` }).from(E.partners).where(eq(E.partners.id, so.partnerId));
+  const place = so.deliveryPlace && so.deliveryPlace !== "Montagem no cliente" ? so.deliveryPlace : null;
+  const [{ m: max }] = await tx.select({ m: sql<number>`coalesce(max(${E.measurements.number}), 0)::int` }).from(E.measurements);
+  const r = await tx.execute<{ value: number }>(sql`
+    insert into sequences (tenant_id, key, value) values (${tenantId}, 'measurement', ${max + 1})
+    on conflict (tenant_id, key) do update set value = greatest(sequences.value, ${max}) + 1 returning value`);
+  const [m] = await tx.insert(E.measurements).values({ tenantId, number: Number(r.rows[0].value), partnerId: so.partnerId, salesOrderId: so.id, work: place ?? `${cli?.n ?? "Cliente"} · pedido ${so.number}`,
+    date: so.approvedAt ?? so.issueDate, dueDate: so.deliveryDate, status: "MEDINDO", notes: `Aberta pelo pedido ${so.number} (tem montagem).` }).returning({ id: E.measurements.id });
+  const items = await tx.select().from(E.salesOrderItems).where(eq(E.salesOrderItems.orderId, so.id)).orderBy(asc(E.salesOrderItems.position));
+  if (items.length) await tx.insert(E.measurementItems).values(items.map((i, k) => ({ tenantId, measurementId: m.id, location: "A definir", itemId: i.itemId, qty: i.qty, notes: i.notes, position: k })));
+}

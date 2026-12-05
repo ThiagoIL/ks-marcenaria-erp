@@ -153,7 +153,7 @@ export async function QuotationPage({ params }: { params: Promise<{ id: string }
   for (const p of d.prices) prices[`${p.quotationItemId}|${p.quotationSupplierId}`] = { price: p.unitPrice == null ? null : Number(p.unitPrice), selected: p.selected };
   return (
     <>
-      <PageHead title={`Cotação ${q.number}`} sub={`${fmtD(q.date)}${q.notes ? " · " + q.notes : ""}`} back={{ href: "/compras/cotacoes", label: "Cotações" }}
+      <PageHead title={`Cotação ${q.number}`} meta={`${fmtD(q.date)}${q.notes ? " · " + q.notes : ""}`} back={{ href: "/compras/cotacoes", label: "Cotações" }}
         actions={s.edit && q.status === "ABERTA" && <ActionButton className="btn btn-danger" confirm="Cancelar esta cotação? As solicitações voltam para aprovadas." action={cancelQuotationAction.bind(null, q.id)}>Cancelar cotação</ActionButton>}>
         <div className="tl" style={{ marginTop: 6 }}><StatusBadge color={QT_STATUS[q.status]?.color ?? "#6B7785"} label={QT_STATUS[q.status]?.label ?? q.status} />
           {d.pos.map((p) => <Link key={p.id} href={`/compras/pedidos/${p.id}`} className="badge ok" style={{ textDecoration: "none" }}>Pedido de compra {p.n}</Link>)}</div>
@@ -329,11 +329,16 @@ export async function POPrint({ params }: { params: Promise<{ id: string }> }) {
     const [p] = await tx.select().from(E.partners).where(eq(E.partners.id, o.partnerId));
     const lines = await tx.select({ l: E.purchaseOrderItems, i: E.items }).from(E.purchaseOrderItems).innerJoin(E.items, eq(E.items.id, E.purchaseOrderItems.itemId)).where(eq(E.purchaseOrderItems.orderId, id)).orderBy(asc(E.purchaseOrderItems.position));
     const [pm] = o.paymentMethodId ? await tx.select({ n: E.paymentMethods.name }).from(E.paymentMethods).where(eq(E.paymentMethods.id, o.paymentMethodId)) : [];
-    return { o, p, lines, pm, company: await companyHeader(tx, s.tenant.name) };
+    const ext = await tx.select().from(E.itemSuppliers).where(eq(E.itemSuppliers.partnerId, o.partnerId));
+    return { o, p, lines, pm, ext, company: await companyHeader(tx, s.tenant.name) };
   });
   if (!d) notFound();
   const { o, p } = d;
-  const items = d.lines.map(({ l, i }) => ({ code: i.code, name: i.name, unit: i.unit, qty: Number(l.qty), price: Number(l.price), discountPct: Number(l.discountPct) }));
+  const items = d.lines.map(({ l, i }) => {
+    const x = d.ext.find((e) => e.itemId === i.id);
+    return { code: i.code, name: i.name, unit: i.unit, qty: Number(l.qty), price: Number(l.price), discountPct: Number(l.discountPct),
+      notes: x && (x.supplierName || x.supplierCode) ? `No fornecedor: ${[x.supplierName, x.supplierCode && `cód. ${x.supplierCode}`].filter(Boolean).join(" · ")}` : null };
+  });
   return <DocReport r={{
     title: `Pedido de compra nº ${o.number}`, status: PO_STATUS[o.status]?.label, back: { href: `/compras/pedidos/${o.id}`, label: `Voltar ao pedido ${o.number}` }, company: d.company, partnerLabel: "Fornecedor",
     partner: { name: p.name, trade: p.tradeName, doc: p.document, address: partnerAddress(p), contact: [p.phone, p.email].filter(Boolean).join(" · ") },

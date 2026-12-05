@@ -44,11 +44,10 @@ export const TENANT_NAV: NavModule[] = [
     id: "comercial", label: "Comercial", icon: "partner", perm: "comercial", items: [
       { href: "/pedidos", label: "Pedidos de venda" },
       { href: "/faturamento", label: "Faturamento" },
-      { href: "/clientes", label: "Clientes e fornecedores" },
+      { href: "/clientes", label: "Clientes" },
       { href: "/comercial/configuracoes", label: "Configurações", tabs: [
         { href: "/comercial/configuracoes", label: "Campos personalizados" },
         { href: "/comercial/configuracoes/etapas", label: "Etapas do pedido" },
-        { href: "/comercial/configuracoes/locais", label: "Locais de entrega" },
         { href: "/comercial/configuracoes/perfis", label: "Perfis de cliente" },
         { href: "/comercial/configuracoes/vendedores", label: "Vendedores" },
       ] },
@@ -64,8 +63,10 @@ export const TENANT_NAV: NavModule[] = [
         { href: "/apontamentos", label: "Finalizações" },
         { href: "/apontamentos/horas", label: "Horas trabalhadas" },
       ] },
-      { href: "/montagens", label: "Montagens" },
-      { href: "/producao/obras", label: "Acompanhamento de obras" },
+      { href: "/producao/obras", label: "Obras e montagens", tabs: [
+        { href: "/producao/obras", label: "Obras" },
+        { href: "/montagens", label: "Montagens" },
+      ] },
       { href: "/producao/relatorios", label: "Relatórios", tabs: [
         { href: "/producao/relatorios", label: "Por funcionário" },
         { href: "/producao/relatorios/servico", label: "Por serviço" },

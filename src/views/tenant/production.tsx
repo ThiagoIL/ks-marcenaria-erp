@@ -15,7 +15,7 @@ import { deleteOpAction, noProductionAction, reloadBomAction } from "@/server/pr
 import { opCosts } from "@/server/production-costs";
 import { balances, loadAttachments } from "@/server/common";
 import { fmtMoney, fmtQty } from "@/lib/format";
-import { fmtD, today } from "@/lib/dates";
+import { fmtD, isDate, today } from "@/lib/dates";
 import { PRIORITIES } from "@/lib/consts";
 
 type SP = Record<string, string | undefined>;
@@ -67,7 +67,9 @@ export async function ProductionQueue({ searchParams }: { searchParams: Promise<
     const ops = ids.length ? await tx.select({ id: E.productionOrders.id, n: E.productionOrders.number, so: E.productionOrders.salesOrderId, st: E.productionStages.name, c: E.productionStages.color })
       .from(E.productionOrders).innerJoin(E.productionStages, eq(E.productionStages.id, E.productionOrders.stageId)).where(inArray(E.productionOrders.salesOrderId, ids)) : [];
     const counts = await tx.select({ st: E.salesOrders.productionStatus, n: sql<number>`count(*)::int` }).from(E.salesOrders).where(eq(E.salesOrders.status, "APROVADO")).groupBy(E.salesOrders.productionStatus);
-    return { orders, lines, ops, counts };
+    const meas = ids.length ? await tx.select({ id: E.measurements.id, n: E.measurements.number, so: E.measurements.salesOrderId, st: E.measurements.status }).from(E.measurements)
+      .where(and(inArray(E.measurements.salesOrderId, ids), sql`${E.measurements.status} <> 'CANCELADA'`)) : [];
+    return { orders, lines, ops, counts, meas };
   });
   const cnt = (k: string) => d.counts.find((c) => c.st === k)?.n ?? 0;
   const hoje = today();
@@ -87,6 +89,8 @@ export async function ProductionQueue({ searchParams }: { searchParams: Promise<
             const lines = d.lines.filter((x) => x.l.orderId === o.id);
             const ops = d.ops.filter((x) => x.so === o.id);
             const late = o.deliveryDate && o.deliveryDate < hoje;
+            const me = d.meas.find((x) => x.so === o.id);
+            const waitMeas = o.hasAssembly && st === "PENDENTE";
             return (
               <section key={o.id} className={`panel${late ? " " : ""}`} style={late ? { boxShadow: "inset 4px 0 0 var(--bad)" } : undefined}>
                 <h2 style={{ flexWrap: "wrap" }}>
@@ -96,7 +100,9 @@ export async function ProductionQueue({ searchParams }: { searchParams: Promise<
                   {o.hasAssembly && <span className="badge" style={{ color: "var(--steel)" }}><Icon name="tool" size={12} /> Com montagem</span>}
                   {o.deliveryPlace && <span className="muted" style={{ fontWeight: 400, fontSize: 12.5 }}>{o.deliveryPlace}</span>}
                   <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
-                    {s.edit && st === "PENDENTE" && <QueueActions order={{ id: o.id, number: o.number, client: cli, delivery: o.deliveryDate, notes: o.internalNotes, lines: lines.map(({ l, i }) => ({ itemId: i.id, code: i.code, name: i.name, unit: i.unit, qty: Number(l.qty), fab: i.type === "PRODUTO_ACABADO" || i.type === "SEMIACABADO" })) }} centers={centers} team={team} />}
+                    {waitMeas && <Link href={me ? `/medicoes/${me.id}` : "/medicoes"} className="badge stat-badge" style={{ ["--c" as string]: "#C77700", textDecoration: "none" }}>
+                      <Icon name="ruler" size={12} /> {me?.st === "LIBERADA" ? `Medição ${me.n} liberada · gere as OPs` : `Aguardando medição${me ? ` ${me.n}` : ""}`}</Link>}
+                    {s.edit && st === "PENDENTE" && !waitMeas && <QueueActions order={{ id: o.id, number: o.number, client: cli, delivery: o.deliveryDate, notes: o.internalNotes, lines: lines.map(({ l, i }) => ({ itemId: i.id, code: i.code, name: i.name, unit: i.unit, qty: Number(l.qty), fab: i.type === "PRODUTO_ACABADO" || i.type === "SEMIACABADO" })) }} centers={centers} team={team} />}
                     {s.edit && st === "NAO_NECESSITA" && <ActionButton className="btn btn-sm" action={noProductionAction.bind(null, o.id, true)}>Voltar para a fila</ActionButton>}
                     {s.edit && st === "EM_PRODUCAO" && <BtnLink small href={`/ops/nova?pedido=${o.id}`} icon="plus">Outra OP</BtnLink>}
                   </span>
@@ -128,6 +134,8 @@ export async function OpsPage({ searchParams }: { searchParams: Promise<SP> }) {
   if (sp.resp) c.push(eq(E.productionOrders.responsibleId, sp.resp));
   if (sp.prio) c.push(eq(E.productionOrders.priority, sp.prio));
   if (sp.etapa) c.push(eq(E.productionOrders.stageId, sp.etapa));
+  if (sp.nde && isDate(sp.nde)) c.push(sql`${E.productionOrders.needDate} >= ${sp.nde}`);
+  if (sp.nate && isDate(sp.nate)) c.push(sql`${E.productionOrders.needDate} <= ${sp.nate}`);
   if (sp.atraso) c.push(sql`${E.productionOrders.needDate} < ${today()} and ${E.productionStages.kind} not in ('finalizada','cancelada')`);
   // por padrão só as OPs em aberto; concluídas e canceladas aparecem quando escolhidas
   const sit = sp.sit ?? "";
@@ -157,6 +165,8 @@ export async function OpsPage({ searchParams }: { searchParams: Promise<SP> }) {
         <Sel name="resp" defaultValue={sp.resp ?? ""} aria-label="Responsável"><option value="">Todos os responsáveis</option>{L.team.map((x) => <option key={x.id} value={x.id}>{x.n}</option>)}</Sel>
         <select name="prio" defaultValue={sp.prio ?? ""} aria-label="Prioridade"><option value="">Todas as prioridades</option>{Object.keys(PRIORITIES).map((p) => <option key={p}>{p}</option>)}</select>
         {mode === "lista" && <Sel name="etapa" defaultValue={sp.etapa ?? ""} aria-label="Etapa"><option value="">Todas as etapas</option>{L.stages.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</Sel>}
+        <label className="fl">Necessidade de <input type="date" name="nde" defaultValue={sp.nde ?? ""} /></label>
+        <label className="fl">até <input type="date" name="nate" defaultValue={sp.nate ?? ""} /></label>
         <label className="chk"><input type="checkbox" name="atraso" value="1" defaultChecked={!!sp.atraso} /> Só atrasadas</label>
         <select name="sit" defaultValue={sp.sit ?? ""} aria-label="Situação"><option value="">Em aberto</option><option value="concluidas">Concluídas</option><option value="canceladas">Canceladas</option><option value="todas">Todas</option></select>
       </FilterBar>
@@ -257,7 +267,7 @@ export async function OpDetail({ params }: { params: Promise<{ id: string }> }) 
   return (
     <>
       <PageHead title={`OP ${op.number} · ${item.name}`} back={{ href: "/ops", label: "Ordens de produção" }}
-        sub={<>{[`${fmtQty(op.qty)} ${item.unit}`, d.cli ? d.cli.tradeName || d.cli.name : null, d.so ? `Pedido ${d.so.number}` : null, op.work, op.needDate ? `necessidade ${fmtD(op.needDate)}` : null].filter(Boolean).join(" · ")}
+        meta={<>{[`${fmtQty(op.qty)} ${item.unit}`, d.cli ? d.cli.tradeName || d.cli.name : null, d.so ? `Pedido ${d.so.number}` : null, op.work, op.needDate ? `necessidade ${fmtD(op.needDate)}` : null].filter(Boolean).join(" · ")}
           {d.meas && <> · <Link href={`/medicoes/${d.meas.id}`}>Medição {d.meas.number}</Link></>}</>}
         actions={<>
           <NotifyButton link={`/ops/${op.id}`} label={`OP ${op.number}`} suggest={`Revisar a OP ${op.number} · ${item.name}`} />

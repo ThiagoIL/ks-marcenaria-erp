@@ -16,7 +16,7 @@ export async function TenantUser({ id }: { id: string }) {
   const profiles = await withTenant(s.tenant.id, (tx) => tx.select({ id: accessProfiles.id, n: accessProfiles.name }).from(accessProfiles).orderBy(asc(accessProfiles.name)));
   return (
     <>
-      <PageHead title={u.name} sub={`${u.email} · ${ROLE_LABEL[u.role]}`} back={{ href: "/usuarios", label: "Usuários" }} />
+      <PageHead title={u.name} meta={`${u.email} · ${ROLE_LABEL[u.role]}`} back={{ href: "/usuarios", label: "Usuários" }} />
       <div style={{ maxWidth: 760 }} className="stack">
         <section className="panel"><h2>Perfil de acesso</h2><div className="pb">
           {u.role === "TENANT_ADMIN"

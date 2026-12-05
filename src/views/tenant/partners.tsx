@@ -18,7 +18,7 @@ import { SO_STATUS } from "@/lib/consts";
 
 const PAGE = 60;
 type SP = Record<string, string | undefined>;
-const TABS = [["", "Todos"], ["Cliente", "Clientes"], ["Fornecedor", "Fornecedores"], ["Transportadora", "Transportadoras"], ["Prestador de serviço", "Prestadores"]] as const;
+const TABS = [["", "Todos"], ["Cliente", "Clientes"], ["Fornecedor", "Fornecedores"], ["Parceiro", "Parceiros"], ["Transportadora", "Transportadoras"], ["Prestador de serviço", "Prestadores"]] as const;
 
 /** Comercial › Clientes e fornecedores, ou Compras › Fornecedores (mesmo cadastro, já filtrado em fornecedor). */
 type Area = "comercial" | "compras";
@@ -56,7 +56,7 @@ export async function PartnersList({ searchParams, area = "comercial" }: { searc
   const moreActive = ["vend", "contato"].filter((k) => sp[k]).length;
   return (
     <>
-      <PageHead title={area === "compras" ? "Fornecedores" : "Clientes e fornecedores"}
+      <PageHead title={area === "compras" ? "Fornecedores" : "Clientes"}
         sub={area === "compras" ? "É o mesmo cadastro de clientes do Comercial, já filtrado nos fornecedores. Um cadastro pode ser cliente e fornecedor ao mesmo tempo." : "Um cadastro único. Marque todos os papéis que a empresa ou pessoa tem com a fábrica."}
         actions={s.edit && <BtnLink href={`${base0}/novo${sp.tipo ? `?tipo=${encodeURIComponent(sp.tipo)}` : ""}`} primary icon="plus">{area === "compras" ? "Novo fornecedor" : "Novo cadastro"}</BtnLink>} />
       <FilterBar moreActive={moreActive} right={<span className="count">{d.total} cadastros</span>}
@@ -105,7 +105,7 @@ export async function PartnerNew({ searchParams, area = "comercial" }: { searchP
   const o = await options(s);
   return (
     <>
-      <PageHead title={area === "compras" ? "Novo fornecedor" : "Novo cadastro"} back={{ href: base0, label: area === "compras" ? "Fornecedores" : "Clientes e fornecedores" }} />
+      <PageHead title={area === "compras" ? "Novo fornecedor" : "Novo cadastro"} back={{ href: base0, label: area === "compras" ? "Fornecedores" : "Clientes" }} />
       <div className="sheet">
         <PartnerForm {...o} canEdit defaultKind={sp.tipo ?? (area === "compras" ? "Fornecedor" : undefined)} base={base0} />
         <div className="lock-note"><Icon name="lock" size={16} /> Anotações, contatos e anexos ficam disponíveis depois de salvar o cadastro.</div>
@@ -144,7 +144,7 @@ export async function PartnerEdit({ params, area = "comercial" }: { params: Prom
   const isClient = p.kinds.includes("Cliente");
   return (
     <>
-      <PageHead title={p.tradeName || p.name} sub={[p.tradeName ? p.name : null, p.document, p.city ? `${p.city}/${p.uf ?? ""}` : null].filter(Boolean).join(" · ")} back={{ href: base0, label: area === "compras" ? "Fornecedores" : "Clientes e fornecedores" }}
+      <PageHead title={p.tradeName || p.name} meta={[p.tradeName ? p.name : null, p.document, p.city ? `${p.city}/${p.uf ?? ""}` : null].filter(Boolean).join(" · ")} back={{ href: base0, label: area === "compras" ? "Fornecedores" : "Clientes" }}
         actions={<>
           {isClient && <BtnLink href={`/pedidos/novo?cliente=${p.id}`} icon="doc">Nova proposta</BtnLink>}
           {s.edit && <ActionButton className="btn btn-danger" confirm="Excluir este cadastro? Cadastros com pedidos, notas ou contas não podem ser excluídos." action={deletePartnerAction.bind(null, p.id, base0)}><Icon name="trash" size={16} /> Excluir</ActionButton>}

@@ -24,6 +24,7 @@ export function ItemForm({ item, group, types, units, locations, suppliers, canE
   const groupId = g?.id ?? "";
   const [mode, setMode] = useState<"auto" | "manual">(item ? "manual" : "auto");
   const [active, setActive] = useState(item ? item.active : true);
+  const [sellable, setSellable] = useState(item ? item.sellable : true);
   const autoOk = !!g?.next;
   const effMode = !item && mode === "auto" && autoOk ? "auto" : "manual";
 
@@ -38,6 +39,8 @@ export function ItemForm({ item, group, types, units, locations, suppliers, canE
         <div style={{ display: "flex", alignItems: "center", gap: 16, marginBottom: 14, flexWrap: "wrap" }}>
           <label className="switch"><input type="checkbox" name="ativo" checked={active} onChange={(e) => setActive(e.target.checked)} /><span className="tr" />{active ? "Item ativo" : "Item inativo"}</label>
           {!active && <span className="muted" style={{ fontSize: 12.5 }}>Itens inativos não aparecem na pesquisa de pedidos, compras e OPs.</span>}
+          <label className="switch"><input type="checkbox" name="vendavel" checked={sellable} onChange={(e) => setSellable(e.target.checked)} /><span className="tr" />{sellable ? "Vendável" : "Não vendável"}</label>
+          {!sellable && <span className="muted" style={{ fontSize: 12.5 }}>Não aparece na pesquisa de itens do pedido de venda.</span>}
         </div>
         <div className="form f4">
           <PickField id="f_grupo" name="grupo" label="Grupo" className="fld span2" emptyText="Sem grupo" value={g}
@@ -75,7 +78,7 @@ export function ItemForm({ item, group, types, units, locations, suppliers, canE
         <Field name="fornecedor_padrao" label="Fornecedor habitual" options={suppliers} emptyOption="Nenhum" defaultValue={item?.defaultSupplierId} />
         <Field name="prazo_entrega" label="Prazo de entrega (dias)" defaultValue={item?.leadDays ?? ""} />
         <Field name="lote_minimo" label="Lote mínimo de compra" defaultValue={toInput(item?.minPurchaseQty)} placeholder="0" />
-      </div>{item && <p className="muted" style={{ fontSize: 12.5, margin: "10px 0 0" }}>Os demais fornecedores do item ficam na lista abaixo do cadastro.</p>}</div></section>
+      </div>{item && <p className="muted" style={{ fontSize: 12.5, margin: "10px 0 0" }}>Os códigos externos (como cada fornecedor chama o item) ficam abaixo do cadastro.</p>}</div></section>
 
       <section className="panel sec-panel" id="custo"><h2>Custo e preço</h2><div className="pb"><div className="form f4">
         <Field name="custo" label="Custo padrão (R$)" defaultValue={toInput(item?.cost)} placeholder="0,00" hint="Usado enquanto não houver entradas com custo." />

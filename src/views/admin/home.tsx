@@ -14,7 +14,7 @@ export async function AdminHome() {
   ]);
   return (
     <>
-      <div className="ph"><div><h1>Olá, {s.user.name.split(" ")[0]}.</h1><p>Gerencie as empresas clientes e os acessos, e acompanhe a auditoria.</p></div>
+      <div className="ph"><div><h1>Olá, {s.user.name.split(" ")[0]}.</h1></div>
         <div className="acts"><Link className="btn btn-primary" href="/empresas/nova">Nova empresa</Link></div></div>
       <div className="kpis">
         <Link className="kpi" href="/empresas?situacao=ACTIVE"><b>{t.ativas}</b><span>Empresas ativas</span></Link>

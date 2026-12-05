@@ -38,12 +38,14 @@ function CtxLogo({ src }: { src: string }) {
 }
 
 /** Moldura do sistema: menu lateral por módulo (como no protótipo), barra superior e avisos. */
-export function Shell({ nav, context, logo, user, roleLabel, readOnly, bell, children }: {
+export function Shell({ nav, context, logo, user, roleLabel, readOnly, bell, mobile, children }: {
   nav: NavModule[]; context?: string; /** endereço da logo da empresa */ logo?: string | null; user: { name: string; email: string }; roleLabel: string;
   /** sininho de avisos (só nas empresas) */
   bell?: boolean;
   /** módulos em que o usuário só consulta */
   readOnly?: string[]; children: ReactNode;
+  /** usuário só de apontamento: versão de celular (sem menu lateral, abas embaixo) */
+  mobile?: boolean;
 }) {
   const path = usePathname() ?? "/";
   const cur = matchNav(nav, path);
@@ -52,6 +54,7 @@ export function Shell({ nav, context, logo, user, roleLabel, readOnly, bell, chi
   const [peek, setPeek] = useState<string | null>(null); // outro módulo aberto
   useEffect(() => { setOpen(false); setFold(null); setPeek(null); }, [path]);
   const ro = !!cur && readOnly?.includes(cur.mod.perm ?? "");
+  if (mobile) return <MobileShell nav={nav} context={context} logo={logo} user={user} bell={bell} path={path}>{children}</MobileShell>;
 
   return (
     <div className={`app${open ? " open" : ""}`}>
@@ -114,6 +117,29 @@ export function Shell({ nav, context, logo, user, roleLabel, readOnly, bell, chi
       <ColumnMenu />
       <Toaster />
       {/* Flash lê ?msg= da URL (useSearchParams): fica num Suspense só dele, sem envolver a página */}
+      <Suspense fallback={null}><Flash /></Suspense>
+    </div>
+  );
+}
+
+/** Versão de celular para quem só aponta: barra do topo enxuta, conteúdo em uma coluna e abas fixas embaixo. */
+function MobileShell({ nav, context, logo, user, bell, path, children }: { nav: NavModule[]; context?: string; logo?: string | null; user: { name: string; email: string }; bell?: boolean; path: string; children: ReactNode }) {
+  return (
+    <div className="mob">
+      <header className="mob-top">
+        {logo ? <img className="mob-logo" src={logo} alt="" /> : <LogoLockup height={16} dark />}
+        <span className="mob-ctx">{context}</span>
+        {bell && <Bell />}
+        <Link className="avatar" href="/conta" title={user.name} style={{ textDecoration: "none" }}>{initials(user.name)}</Link>
+        <button className="btn btn-ghost btn-icon" type="button" aria-label="Sair" onClick={async () => { if (confirm("Sair do sistema?")) { await logoutAction(); window.location.assign("/login"); } }}><Icon name="logout" /></button>
+      </header>
+      <main className="mob-view" id="conteudo">{children}</main>
+      <nav className="mob-tabs" aria-label="Menu">
+        {nav.filter((m) => m.href).map((m) => (
+          <Link key={m.id} href={m.href!} aria-current={path === m.href || path.startsWith(m.href! + "/") ? "page" : undefined}><Icon name={m.icon} size={22} /><span>{m.label.split(" ")[0]}</span></Link>
+        ))}
+      </nav>
+      <Toaster />
       <Suspense fallback={null}><Flash /></Suspense>
     </div>
   );

@@ -17,7 +17,7 @@ export async function AdminAudit({ searchParams }: { searchParams: Promise<{ aca
   ]);
   return (
     <>
-      <div className="ph"><div><h1>Auditoria</h1><p>Acessos e alterações feitos no sistema (últimos 300 registros do filtro).</p></div></div>
+      <div className="ph"><div><h1>Auditoria</h1></div></div>
       <form className="bar" role="search">
         <input type="search" name="acao" defaultValue={sp.acao ?? ""} placeholder="Ação (ex.: login, usuario, empresa)" aria-label="Filtrar por ação" />
         <select name="empresa" defaultValue={sp.empresa ?? ""} aria-label="Empresa" style={{ maxWidth: 260 }}>

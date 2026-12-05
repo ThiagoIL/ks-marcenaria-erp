@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Icon } from "./Icon";
 import { ItemPicker } from "./ItemPicker";
-import { PickField, PlaceField, Sel } from "./SearchPicker";
+import { PickField, Sel } from "./SearchPicker";
 import { searchPartnersAction } from "@/server/search-actions";
 import { MoneyInput, useRun } from "./client";
 import { saveSalesOrderAction, setSalesStageAction, type SOInput } from "@/server/sales-actions";
@@ -16,7 +16,11 @@ export type SOData = {
   id?: string; number?: number; status: string; stageId: string; hasAssembly: boolean; productionStatus: string | null; partnerId: string; partnerLabel: string; salespersonId: string; issueDate: string; deliveryDate: string;
   deliveryPlace: string; paymentMethodId: string; paymentTermId: string; installments: Inst[]; discount: number; freight: number;
   notes: string; internalNotes: string; custom: Record<string, string>; lines: Line[];
+  referrerId: string; referrerLabel: string; referralType: "PCT" | "VALOR"; referralAmount: number;
 };
+export const PICKUP = "Retirada na fábrica";
+export const DELIVERY = "Entrega no cliente";
+export const ASSEMBLY = "Montagem no cliente";
 type Opt = [string, string];
 export type SaleStage = { id: string; name: string; color: string; kind: string };
 
@@ -33,6 +37,7 @@ export function SalesOrderEditor({ data, sellers, methods, terms, fields, stages
   // condição "Manual": as parcelas são lançadas uma a uma (quantidade, datas e valores livres)
   const [manualTerm, setManualTerm] = useState(!!data.id && !data.paymentTermId && data.installments.length > 0);
   const [pick, setPick] = useState(false);
+  const [referral, setReferral] = useState(!!data.referrerId);
   const { run, pending } = useRun();
   const ro = locked || !canEdit;
   const set = (patch: Partial<SOData>) => setD((x) => ({ ...x, ...patch }));
@@ -47,10 +52,11 @@ export function SalesOrderEditor({ data, sellers, methods, terms, fields, stages
   const save = (status?: string) => {
     const payload: SOInput = {
       id: d.id, partnerId: d.partnerId, salespersonId: d.salespersonId || null, issueDate: d.issueDate, deliveryDate: d.deliveryDate || null,
-      deliveryPlace: d.deliveryPlace, status: (status ?? d.status) as SOInput["status"], hasAssembly: d.hasAssembly,
+      deliveryPlace: d.hasAssembly ? (d.deliveryPlace.trim() || ASSEMBLY) : d.deliveryPlace === PICKUP ? PICKUP : DELIVERY, status: (status ?? d.status) as SOInput["status"], hasAssembly: d.hasAssembly,
       stageId: status && status !== d.status ? null : d.stageId || null, paymentMethodId: d.paymentMethodId || null, paymentTermId: d.paymentTermId || null,
       installments: inst, discount: d.discount, freight: d.freight, notes: d.notes, internalNotes: d.internalNotes, custom: d.custom,
       items: d.lines.map((l) => ({ itemId: l.itemId, qty: l.qty, price: l.price, discountPct: l.discountPct, notes: l.notes })),
+      referrerId: referral ? d.referrerId || null : null, referralType: d.referralType, referralAmount: referral ? d.referralAmount : 0,
     };
     run(() => saveSalesOrderAction(payload), () => { if (status) set({ status }); });
   };
@@ -66,7 +72,7 @@ export function SalesOrderEditor({ data, sellers, methods, terms, fields, stages
         <div className="form f4">
           <PickField id="so_p" className="fld span2" label="Cliente" req disabled={ro} emptyText="Pesquise o cliente…"
             value={d.partnerId ? { id: d.partnerId, label: d.partnerLabel } : null}
-            onChange={(r) => r && set({ partnerId: r.id, partnerLabel: r.label, deliveryPlace: d.deliveryPlace || r.data?.place || "", salespersonId: d.salespersonId || r.data?.salespersonId || "" })}
+            onChange={(r) => r && set({ partnerId: r.id, partnerLabel: r.label, salespersonId: d.salespersonId || r.data?.salespersonId || "" })}
             picker={{ title: "Pesquisar cliente", fetcher: searchPartnersAction, filter: "Cliente", lockFilter: true, placeholder: "Nome, fantasia, CNPJ/CPF ou cidade",
               columns: ["Nome", "Razão social", "CNPJ/CPF", "Cidade", "Telefone"] }} />
           <div className="fld span2">
@@ -90,12 +96,43 @@ export function SalesOrderEditor({ data, sellers, methods, terms, fields, stages
           <div className="fld"><span className="flabel">Produção</span>
             <div style={{ height: 36, display: "flex", alignItems: "center" }}>{d.productionStatus ? <span className="badge stat-badge" style={{ ["--c" as string]: PROD_STATUS[d.productionStatus]?.color }}>{PROD_STATUS[d.productionStatus]?.label}</span> : <span className="muted" style={{ fontSize: 13 }}>Entra na fila ao aprovar</span>}</div>
           </div>
-          <PlaceField id="so_l" className="fld span3" label="Local de entrega" value={d.deliveryPlace} disabled={ro} partnerId={d.partnerId} onChange={(v) => set({ deliveryPlace: v })} placeholder="Digite ou pesquise: retira na fábrica, endereço do cliente, obra…" />
           <div className="fld"><span className="flabel">Tem montagem?</span>
             <div className="seg" role="group" aria-label="Tem montagem">
-              <button type="button" aria-pressed={!d.hasAssembly} disabled={ro} onClick={() => set({ hasAssembly: false })}>Não</button>
-              <button type="button" aria-pressed={d.hasAssembly} disabled={ro} onClick={() => set({ hasAssembly: true })}>Sim</button>
+              <button type="button" aria-pressed={!d.hasAssembly} disabled={ro} onClick={() => set({ hasAssembly: false, deliveryPlace: PICKUP })}>Não</button>
+              <button type="button" aria-pressed={d.hasAssembly} disabled={ro} onClick={() => set({ hasAssembly: true, deliveryPlace: "" })}>Sim</button>
             </div></div>
+          {d.hasAssembly ? (
+            <div className="fld span2"><label htmlFor="so_ob">Obra (montagem no cliente)</label>
+              <input id="so_ob" value={d.deliveryPlace === ASSEMBLY ? "" : d.deliveryPlace} disabled={ro} onChange={(e) => set({ deliveryPlace: e.target.value })} placeholder="Nome ou endereço da obra (opcional)" />
+            </div>
+          ) : (
+            <div className="fld span2"><span className="flabel">Retirada na fábrica?</span>
+              <div className="seg" role="group" aria-label="Retirada na fábrica">
+                <button type="button" aria-pressed={d.deliveryPlace !== PICKUP} disabled={ro} onClick={() => set({ deliveryPlace: DELIVERY })}>Não</button>
+                <button type="button" aria-pressed={d.deliveryPlace === PICKUP} disabled={ro} onClick={() => set({ deliveryPlace: PICKUP })}>Sim</button>
+              </div></div>
+          )}
+          <div className="fld"><span className="flabel">Teve indicação?</span>
+            <div className="seg" role="group" aria-label="Teve indicação">
+              <button type="button" aria-pressed={!referral} disabled={ro} onClick={() => setReferral(false)}>Não</button>
+              <button type="button" aria-pressed={referral} disabled={ro} onClick={() => setReferral(true)}>Sim</button>
+            </div></div>
+          {referral && <>
+            <PickField id="so_ind" className="fld span2" label="Parceiro que indicou" disabled={ro} emptyText="Pesquise o parceiro…"
+              value={d.referrerId ? { id: d.referrerId, label: d.referrerLabel } : null} onChange={(r) => set({ referrerId: r?.id ?? "", referrerLabel: r?.label ?? "" })}
+              picker={{ title: "Pesquisar parceiro", fetcher: searchPartnersAction, filter: "Parceiro", lockFilter: true, placeholder: "Nome, fantasia, CNPJ/CPF ou cidade", columns: ["Nome", "Razão social", "CNPJ/CPF", "Cidade", "Telefone"] }} />
+            <div className="fld"><span className="flabel">Comissão</span>
+              <div style={{ display: "flex", gap: 6 }}>
+                <div className="seg" role="group" aria-label="Tipo da comissão">
+                  <button type="button" aria-pressed={d.referralType === "PCT"} disabled={ro} onClick={() => set({ referralType: "PCT" })}>%</button>
+                  <button type="button" aria-pressed={d.referralType === "VALOR"} disabled={ro} onClick={() => set({ referralType: "VALOR" })}>R$</button>
+                </div>
+                {d.referralType === "PCT"
+                  ? <input type="number" min={0} max={100} step="any" value={d.referralAmount} disabled={ro} onChange={(e) => set({ referralAmount: Number(e.target.value) || 0 })} aria-label="Percentual da comissão" />
+                  : <MoneyInput value={d.referralAmount} disabled={ro} min={0} onChange={(v) => set({ referralAmount: v })} label="Valor da comissão" />}
+              </div>
+              <small>{d.referralType === "PCT" ? `${brl(t.total * d.referralAmount / 100)} sobre o total do pedido` : "Valor fixo"}. Vira conta a pagar ao faturar.</small></div>
+          </>}
         </div>
       </div>
 
@@ -199,7 +236,7 @@ export function SalesOrderEditor({ data, sellers, methods, terms, fields, stages
         </div>
       )}
 
-      {pick && <ItemPicker title="Selecionar itens do pedido" onClose={() => setPick(false)} priceLabel="Preço de venda"
+      {pick && <ItemPicker sellable title="Selecionar itens do pedido" onClose={() => setPick(false)} priceLabel="Preço de venda"
         onPick={(rows) => { set({ lines: [...d.lines, ...rows.map((r) => ({ key: key(), itemId: r.id, code: r.code, name: r.name, unit: r.unit, qty: r.qty || 1, price: r.price, discountPct: 0, notes: "" }))] }); setPick(false); }} />}
     </div>
   );

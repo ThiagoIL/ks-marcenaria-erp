@@ -11,7 +11,7 @@ export async function AdminAdmins() {
   const us = await db.select().from(users).where(eq(users.role, "SUPER_ADMIN")).orderBy(asc(users.name));
   return (
     <>
-      <div className="ph"><div><h1>Administradores do sistema</h1><p>Quem cria e gerencia as bases dos clientes. A conta master é protegida: não pode ser excluída, desativada nem rebaixada.</p></div></div>
+      <div className="ph"><div><h1>Administradores do sistema</h1></div></div>
       <UserTable users={us} hrefBase="/usuarios" selfId={s.user.id} />
       <section className="panel" style={{ maxWidth: 640, marginTop: 18 }}><h2>Novo administrador do sistema</h2><div className="pb">
         <Form action={createUserAction}>

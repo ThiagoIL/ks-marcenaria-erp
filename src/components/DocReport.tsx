@@ -20,7 +20,7 @@ export function DocReport({ r }: { r: ReportData }) {
   return (
     <>
       <Link className="back no-print" href={r.back.href}>{r.back.label}</Link>
-      <div className="ph no-print"><div><h1>{r.title}</h1><p>Use “Imprimir” e escolha “Salvar como PDF” para gerar o arquivo.</p></div><div className="acts"><PrintButton /></div></div>
+      <div className="ph no-print"><div><h1>{r.title}</h1></div><div className="acts"><PrintButton /></div></div>
       <div className="paper">
         <div className="rep">
           <header className="rep-h">

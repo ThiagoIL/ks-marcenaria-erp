@@ -400,3 +400,11 @@ export async function receivePurchaseAction(input: z.input<typeof recSchema>): P
     return { error: ruleMsg(err) };
   }
 }
+
+/** Códigos externos dos itens no fornecedor escolhido (nome e código como o fornecedor chama o item). */
+export async function supplierCodesAction(partnerId: string, itemIds: string[]): Promise<Record<string, { name: string | null; code: string | null; price: number }>> {
+  const s = await act(["compras", "itens"]);
+  if (!s || !partnerId || !itemIds.length) return {};
+  const rows = await s.tx((tx) => tx.select().from(E.itemSuppliers).where(and(eq(E.itemSuppliers.partnerId, partnerId), inArray(E.itemSuppliers.itemId, itemIds.slice(0, 500)))));
+  return Object.fromEntries(rows.map((r) => [r.itemId, { name: r.supplierName, code: r.supplierCode, price: Number(r.lastPrice) }]));
+}

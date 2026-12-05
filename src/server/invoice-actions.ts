@@ -5,7 +5,7 @@ import { act, NO_ACCESS } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import * as E from "@/db/erp";
 import { avgCosts, balances, balanceOf, insertMovements, ruleMsg, RuleError, closedUntil, stageIdFor } from "./common";
-import { installments, isDate } from "@/lib/dates";
+import { addDays, installments, isDate } from "@/lib/dates";
 import type { ActionState } from "@/lib/action";
 
 const invSchema = z.object({
@@ -61,6 +61,15 @@ export async function createInvoiceAction(input: z.input<typeof invSchema>): Pro
         issueDate: d.issueDate, dueDate: x.due, amount: String(x.value), status: "ABERTO", paymentMethodId: so.paymentMethodId, installment: `${x.n}/${parc.length}`,
         originType: "NF", originId: inv.id, originNumber: String(d.number),
       })));
+      // comissão da indicação: conta a pagar ao parceiro (cancelada junto com a nota)
+      const ref = so.referrerId ? (so.referralType === "VALOR" ? Number(so.referralAmount ?? 0) : Math.round(Number(so.total) * Number(so.referralAmount ?? 0)) / 100) : 0;
+      if (so.referrerId && ref > 0) {
+        const CAT_REF = "Comissão de indicação";
+        let [rc] = await tx.select({ id: E.finCategories.id }).from(E.finCategories).where(and(eq(E.finCategories.kind, "PAGAR"), eq(E.finCategories.name, CAT_REF))).limit(1);
+        if (!rc) [rc] = await tx.insert(E.finCategories).values({ tenantId: s.tenant.id, name: CAT_REF, kind: "PAGAR" }).returning({ id: E.finCategories.id });
+        await tx.insert(E.finTitles).values({ tenantId: s.tenant.id, kind: "PAGAR", description: `Comissão de indicação · Pedido ${so.number} · NF ${d.number}`, document: `NF ${d.number}`, partnerId: so.referrerId,
+          categoryId: rc.id, issueDate: d.issueDate, dueDate: addDays(d.issueDate, 30), amount: String(Math.round(ref * 100) / 100), status: "ABERTO", installment: "1/1", originType: "NF", originId: inv.id, originNumber: String(d.number) });
+      }
       await tx.update(E.salesOrders).set({ status: "FATURADO", stageId: await stageIdFor(tx, "FATURADO", so.stageId), installments: parc }).where(eq(E.salesOrders.id, so.id));
     });
   } catch (err) {

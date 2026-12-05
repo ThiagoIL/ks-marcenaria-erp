@@ -234,7 +234,7 @@ export async function InventoryPage({ params }: { params: Promise<{ id: string }
   const difVal = counted.reduce((a, x) => a + (Number(x.r.countedQty) - Number(x.r.systemQty)) * Number(x.r.unitCost), 0);
   return (
     <>
-      <PageHead title={`Inventário ${v.number}`} sub={`${d.loc} · ${fmtD(v.date)}${v.description ? " · " + v.description : ""}`} back={{ href: "/estoque/inventarios", label: "Inventário" }}
+      <PageHead title={`Inventário ${v.number}`} meta={`${d.loc} · ${fmtD(v.date)}${v.description ? " · " + v.description : ""}`} back={{ href: "/estoque/inventarios", label: "Inventário" }}
         actions={s.edit && open && <>
           <ActionButton className="btn btn-danger" confirm="Cancelar este inventário? Nenhum ajuste será gerado." action={cancelInventoryAction.bind(null, v.id)}>Cancelar inventário</ActionButton>
           <ActionButton className="btn btn-primary" confirm="Concluir o inventário? As diferenças entre o contado e o saldo do sistema viram ajustes de estoque na data do inventário." action={closeInventoryAction.bind(null, v.id)}><Icon name="check" size={16} /> Concluir inventário</ActionButton>

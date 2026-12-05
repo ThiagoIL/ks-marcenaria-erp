@@ -105,7 +105,7 @@ export async function AssemblyPage({ params }: { params: Promise<{ id: string }>
   return (
     <>
       <PageHead title={a.name} back={{ href: "/montagens", label: "Montagens" }}
-        sub={<>Montagem {a.number} · <Link href={`/ops/${d.op.op.id}`}>OP {d.op.op.number}</Link> ({fmtQty(a.qty)} de {fmtQty(d.op.op.qty)} · {d.op.it}){d.cli ? ` · ${d.cli.tradeName || d.cli.name}` : ""}{a.address ? ` · ${a.address}` : ""}</>}
+        meta={<>Montagem {a.number} · <Link href={`/ops/${d.op.op.id}`}>OP {d.op.op.number}</Link> ({fmtQty(a.qty)} de {fmtQty(d.op.op.qty)} · {d.op.it}){d.cli ? ` · ${d.cli.tradeName || d.cli.name}` : ""}{a.address ? ` · ${a.address}` : ""}</>}
         actions={<>
           <NotifyButton link={`/montagens/${a.id}`} label={`Montagem ${a.number}`} suggest={`Conferir a montagem ${a.number} · ${a.name}`} />
           {!a.completedAt && <BtnLink href={`/apontar?tipo=MONTAGEM&alvo=${a.id}`} icon="check">Apontar</BtnLink>}
@@ -172,7 +172,7 @@ export async function ShipmentPage({ params }: { params: Promise<{ id: string; r
   return (
     <>
       <Link className="back no-print" href={`/montagens/${a.id}#romaneios`}>Montagem {a.number}</Link>
-      <div className="ph no-print"><div><h1>Romaneio {sh.number}</h1><p>Imprima ou salve em PDF para acompanhar a carga. Na tela, aponte cada peça montada direto na linha ({montadas} de {rows.length} linhas montadas).</p></div>
+      <div className="ph no-print"><div><h1>Romaneio {sh.number}</h1><p>{montadas} de {rows.length} linhas montadas</p></div>
         <div className="acts">{!a.completedAt && <BtnLink href={`/apontar?tipo=MONTAGEM&alvo=${a.id}`} icon="check">Abrir no Apontar</BtnLink>}<PrintButton /></div></div>
       <div className="paper">
         <div className="rep">
