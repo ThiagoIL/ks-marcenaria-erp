@@ -532,8 +532,12 @@ try {
 
   // aprovados aguardando a decisão da produção, venda sem produção e orçamentos
   // aprovados com montagem: aguardam a medição (as medições 1 e 2 abaixo são destes pedidos)
-  const soClin = await order({ cli: "cl05", lines: [["j4", 2, price("j4")], ["j2", 2, price("j2")], ["mx", 1, price("mx")], ["pc2", 1, price("pc2")]], status: "APROVADO", prod: "PENDENTE", issue: D(-8), delivery: D(30), k: 0, place: PLACES.clin, ref: ["pa02", "PCT", 4] });
-  const soJard = await order({ cli: "cl03", lines: [["j2", 9, price("j2")], ["mx", 3, price("mx")], ["pc2", 3, price("pc2")]], status: "APROVADO", prod: "PENDENTE", issue: D(-7), delivery: D(40), k: 1, place: PLACES.jard });
+  const soClin = await order({ cli: "cl05", lines: [["j4", 2, price("j4")], ["j2", 2, price("j2")], ["mx", 1, price("mx")], ["pc2", 1, price("pc2")]], status: "APROVADO", prod: "EM_PRODUCAO", issue: D(-8), delivery: D(30), k: 0, place: PLACES.clin, ref: ["pa02", "PCT", 4] });
+  const soJard = await order({ cli: "cl03", lines: [["j2", 9, price("j2")], ["mx", 3, price("mx")], ["pc2", 3, price("pc2")]], status: "APROVADO", prod: "EM_PRODUCAO", issue: D(-7), delivery: D(40), k: 1, place: PLACES.jard });
+  // as OPs nascem na aprovação, antes da medição (ficam com a etiqueta "Aguardando medição")
+  for (const [so, cli, it, qty, stage, need, place] of [[soClin, "cl05", "j4", 2, "s1", 30, PLACES.clin], [soClin, "cl05", "j2", 2, "s1", 30, PLACES.clin], [soClin, "cl05", "mx", 1, "s1", 30, PLACES.clin], [soClin, "cl05", "pc2", 1, "s1", 30, PLACES.clin],
+    [soJard, "cl03", "j2", 9, "s2", 40, PLACES.jard], [soJard, "cl03", "mx", 3, "s1", 40, PLACES.jard], [soJard, "cl03", "pc2", 3, "s1", 40, PLACES.jard]])
+    await op({ so: so.id, cli, it, qty, stage, need: D(need), start: D(-6), resp: "p1", wc: "c1", created: D(-7), work: place });
   await order({ cli: "cl09", lines: [["v04", 12, r2(COST.v04 * 1.7)], ["a01", 80, r2(COST.a01 * 1.9)], ["e3", 24, 39.9]], status: "APROVADO", prod: "NAO_NECESSITA", issue: D(-3), delivery: D(2), k: 2, assembly: false });
   const prop1 = await order({ cli: "cl02", lines: [["j2", 48, price("j2"), 5], ["pc4", 24, price("pc4"), 5], ["mx", 24, price("mx"), 5]], status: "PROPOSTA", stage: "NEGOC", prod: null, issue: D(-3), delivery: D(75), k: 1, place: "Edifício Atlântico Prime · Torre B" });
   await order({ cli: "cl04", lines: [["fc", 60, price("fc")], ["gc", 22, price("gc")]], status: "PROPOSTA", prod: null, issue: D(-12), delivery: D(60), k: 3, cor: "Preto fosco", arq: "Beatriz Menezes", place: "Loja conceito · Av. Hermes da Fonseca" });
@@ -581,6 +585,17 @@ try {
     locs: floorsJ.map((fl) => [fl, "Andar", null, null, null, [], jl.filter((l) => l.floor === fl).map((l, i) => [l.loc, "Ambiente", fl === "1º andar" ? "a4" : i === 0 ? "a2" : "a1", "p8", "p9", [["j2", "", 1, fl === "1º andar" ? 1 : 0, l.lid]]])]) });
   const shId = await ins("shipments", { number: 1, assemblyId: primeAsm.id, date: D(-3), vehicle: "Caminhão baú · QGH-4D21", driver: "Valdir Santos", notes: "Janelas embaladas com cantoneiras. Descarregar no 1º andar.", userName: "Cláudia Souza" });
   for (const p of primeAsm.parts) await ins("shipment_items", { shipmentId: shId, partId: p.pid, qty: p.q });
+
+  // OPs em produção já medidas (medição liberada); duas obras ficam de propósito aguardando a medição
+  let mn = 3;
+  for (const [i, o] of liveOps.entries()) {
+    if (o.cli === "cl09" || i === 0 || i === 2 || !o.place) continue;
+    const lar = o.it.startsWith("pc") ? 2400 : 1500, alt = o.it.startsWith("p") ? 2100 : 1200;
+    const mid = await ins("measurements", { number: ++mn, partnerId: P[o.cli], salesOrderId: (await c.query("select sales_order_id from production_orders where id = $1", [o.id])).rows[0].sales_order_id, work: o.place, date: D(-20), measurerId: PE.p11, status: "LIBERADA" });
+    await ins("measurement_items", { measurementId: mid, floor: "Térreo", location: "Fachada principal", itemId: IT[o.it], qty: o.qty, measured: true, productionOrderId: o.id,
+      custom: { [MF.lar]: String(lar), [MF.alt]: String(alt), [MF.peso]: String(kgOf(lar, alt, o.it)) } });
+    await c.query("update production_orders set measurement_id = $1 where id = $2", [mid, o.id]);
+  }
 
   // ---------- instalações (montagens) das obras do histórico e das OPs prontas ----------
   const hop = (cli, it) => histOps.find((o) => o.cli === cli && o.it === it);

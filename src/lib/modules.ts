@@ -28,7 +28,7 @@ export const canEdit = (a: Access, m: ModuleKey) => a.mods[m] === "editar";
 // Menu
 // ------------------------------------------------------------------------------------
 export type NavTab = { href: string; label: string };
-export type NavItem = { href: string; label: string; tabs?: NavTab[] };
+export type NavItem = { href: string; label: string; tabs?: NavTab[]; /** outros caminhos que marcam este item no menu */ match?: string[] };
 export type NavModule = { id: string; label: string; icon: IconName; href?: string; perm?: ModuleKey; items?: NavItem[] };
 
 export const TENANT_NAV: NavModule[] = [
@@ -55,7 +55,6 @@ export const TENANT_NAV: NavModule[] = [
   },
   {
     id: "producao", label: "Produção", icon: "factory", perm: "producao", items: [
-      { href: "/producao/pedidos", label: "Pedidos a produzir" },
       { href: "/medicoes", label: "Medições" },
       { href: "/ops", label: "Ordens de produção" },
       { href: "/apontar", label: "Apontamentos", tabs: [
@@ -63,10 +62,7 @@ export const TENANT_NAV: NavModule[] = [
         { href: "/apontamentos", label: "Finalizações" },
         { href: "/apontamentos/horas", label: "Horas trabalhadas" },
       ] },
-      { href: "/producao/obras", label: "Obras e montagens", tabs: [
-        { href: "/producao/obras", label: "Obras" },
-        { href: "/montagens", label: "Montagens" },
-      ] },
+      { href: "/producao/obras", label: "Obras", match: ["/montagens"] },
       { href: "/producao/relatorios", label: "Relatórios", tabs: [
         { href: "/producao/relatorios", label: "Por funcionário" },
         { href: "/producao/relatorios/servico", label: "Por serviço" },
@@ -159,6 +155,7 @@ export function matchNav(nav: NavModule[], path: string) {
     if (mod.href && hit(mod.href) && (!best || mod.href.length > best.len)) best = { mod, len: mod.href.length };
     for (const item of mod.items ?? []) {
       if (hit(item.href) && (!best || item.href.length > best.len)) best = { mod, item, len: item.href.length };
+      for (const alt of item.match ?? []) if (hit(alt) && (!best || alt.length > best.len)) best = { mod, item, len: alt.length };
       for (const tab of item.tabs ?? []) if (hit(tab.href) && (!best || tab.href.length > best.len)) best = { mod, item, tab, len: tab.href.length };
     }
   }

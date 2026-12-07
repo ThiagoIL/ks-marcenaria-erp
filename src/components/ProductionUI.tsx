@@ -8,7 +8,7 @@ import { PickField, PlaceField, Sel } from "./SearchPicker";
 import { searchPartnersAction } from "@/server/search-actions";
 import { toast } from "./Toast";
 import {
-  addComponentsAction, createAssemblyFromOpAction, generateOpsAction, importOpsAction, moveOpAction, noProductionAction, removeComponentAction, reportOutputAction,
+  addComponentsAction, createAssemblyFromOpAction, importOpsAction, moveOpAction, removeComponentAction, reportOutputAction,
   requisitionAction, saveOpAction, setComponentDoneAction, setComponentSupplyAction,
 } from "@/server/production-actions";
 import { PRIORITIES } from "@/lib/consts";
@@ -19,47 +19,9 @@ type Opt = [string, string];
 const qf = (v: number) => v.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
 const ini = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
 
-// ------------------------------------------------------------------ Fila de pedidos aprovados
-export type QueueOrder = { id: string; number: number; client: string; delivery: string | null; notes: string | null; lines: { itemId: string; code: string; name: string; unit: string; qty: number; fab: boolean }[] };
-
-export function QueueActions({ order, centers, team }: { order: QueueOrder; centers: Opt[]; team: Opt[] }) {
-  const [open, setOpen] = useState(false);
-  const [sel, setSel] = useState(() => Object.fromEntries(order.lines.map((l, i) => [i, { on: l.fab, qty: l.qty }])));
-  const [f, setF] = useState({ workCenterId: "", responsibleId: "", priority: "Normal", needDate: order.delivery ?? "" });
-  const { run, pending } = useRun();
-  return (
-    <>
-      <button type="button" className="btn btn-primary btn-sm" onClick={() => setOpen(true)}><Icon name="factory" size={14} /> Gerar OP</button>
-      <ActionButton className="btn btn-sm" confirm={`O pedido ${order.number} não precisa de produção (ex.: venda de peça do estoque)? Ele sai da fila e segue para faturamento.`} action={() => noProductionAction(order.id)}>Não precisa de produção</ActionButton>
-      {open && (
-        <Modal title={`Gerar ordens de produção · pedido ${order.number}`} size="wide" onClose={() => setOpen(false)}
-          foot={<><button type="button" className="btn" onClick={() => setOpen(false)}>Cancelar</button>
-            <button type="button" className="btn btn-primary" disabled={pending} onClick={() => run(() => generateOpsAction({
-              orderId: order.id, lines: order.lines.map((l, i) => ({ itemId: l.itemId, qty: sel[i].qty, on: sel[i].on })).filter((x) => x.on && x.qty > 0).map(({ itemId, qty }) => ({ itemId, qty })),
-              workCenterId: f.workCenterId || null, responsibleId: f.responsibleId || null, priority: f.priority as "Normal", needDate: f.needDate || null }), () => setOpen(false))}>Gerar ordens de produção</button></>}>
-          <p className="muted" style={{ marginTop: 0 }}>Cada item marcado vira uma OP ligada ao pedido, com o cliente, a data de entrega e a estrutura do produto já preenchidos.</p>
-          <div className="tbl solo"><table>
-            <thead><tr><th className="chk-cell" /><th>Item</th><th className="num" style={{ width: 130 }}>Quantidade</th></tr></thead>
-            <tbody>{order.lines.map((l, i) => (
-              <tr key={i}><td><input type="checkbox" checked={sel[i].on} onChange={(e) => setSel({ ...sel, [i]: { ...sel[i], on: e.target.checked } })} aria-label="Gerar OP" /></td>
-                <td className="desc">{l.name}<div className="muted" style={{ fontSize: 12, fontWeight: 400 }}>{l.code}{!l.fab && " · item comprado (normalmente não gera OP)"}</div></td>
-                <td><input type="number" min={0} step="any" value={sel[i].qty} onChange={(e) => setSel({ ...sel, [i]: { ...sel[i], qty: Number(e.target.value) || 0 } })} aria-label="Quantidade" /></td></tr>))}</tbody>
-          </table></div>
-          <div className="form f4" style={{ marginTop: 14 }}>
-            <div className="fld"><label htmlFor="g_c">Centro de trabalho</label><Sel id="g_c" value={f.workCenterId} onChange={(e) => setF({ ...f, workCenterId: e.target.value })}><option value="">Nenhum</option>{centers.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Sel></div>
-            <div className="fld"><label htmlFor="g_r">Responsável</label><Sel id="g_r" value={f.responsibleId} onChange={(e) => setF({ ...f, responsibleId: e.target.value })}><option value="">Nenhum</option>{team.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Sel></div>
-            <div className="fld"><label htmlFor="g_p">Prioridade</label><select id="g_p" value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value })}>{Object.keys(PRIORITIES).map((p) => <option key={p}>{p}</option>)}</select></div>
-            <div className="fld"><label htmlFor="g_n">Data de necessidade</label><input id="g_n" type="date" value={f.needDate} onChange={(e) => setF({ ...f, needDate: e.target.value })} /></div>
-          </div>
-        </Modal>
-      )}
-    </>
-  );
-}
-
 // ------------------------------------------------------------------ Quadro de OPs
 export type OpCard = { id: string; number: number; item: string; qty: number; produced: number; unit: string; client: string | null; order: number | null; center: string | null; resp: string | null;
-  priority: string; needDate: string | null; stageId: string; progress: number; live: boolean; work: string | null; custom: Record<string, string> };
+  priority: string; needDate: string | null; stageId: string; progress: number; live: boolean; work: string | null; custom: Record<string, string>; waitMeas: boolean };
 export type StageCol = { id: string; name: string; color: string; kind: string };
 export type BoardField = { id: string; label: string; onCard: boolean };
 
@@ -142,6 +104,7 @@ export function OpBoard({ stages, ops, canEdit, fields = [], storageKey = "ops",
                       <div className="card-top"><b>OP {o.number}</b>{show("prioridade") && o.priority !== "Normal" && <span>{o.priority}</span>}
                         {show("necessidade") && <span className={`late badge${late ? " bad" : ""}`}>{late && <Icon name="alert" size={12} />}{fmtD(o.needDate)}</span>}</div>
                       <h3>{o.item}</h3>
+                      {o.waitMeas && <span className="badge warn-tag"><Icon name="ruler" size={12} /> Aguardando medição</span>}
                       <div className="meta">
                         {show("cliente") && o.client && <span>{o.client}{o.order ? ` · PV ${o.order}` : ""}</span>}
                         {show("obra") && o.work && <span><Icon name="pin" size={12} /> {o.work}</span>}

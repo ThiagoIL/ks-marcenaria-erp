@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq, ne, sql } from "drizzle-orm";
 import * as E from "@/db/erp";
 import type { Tx } from "@/lib/db";
-import { RuleError } from "./common";
+import { nextNumber, RuleError } from "./common";
 
 const r4 = (v: number) => Math.round(v * 10000) / 10000;
 
@@ -26,7 +26,7 @@ export async function syncOrderProduction(tx: Tx, salesOrderId: string | null) {
   if (!salesOrderId) return;
   const ops = await tx.select({ kind: E.productionStages.kind }).from(E.productionOrders).innerJoin(E.productionStages, eq(E.productionStages.id, E.productionOrders.stageId)).where(eq(E.productionOrders.salesOrderId, salesOrderId));
   const live = ops.filter((o) => o.kind !== "cancelada");
-  const st = !live.length ? "PENDENTE" : live.every((o) => o.kind === "finalizada") ? "PRODUZIDO" : "EM_PRODUCAO";
+  const st = !live.length ? (ops.length ? "NAO_NECESSITA" : "PENDENTE") : live.every((o) => o.kind === "finalizada") ? "PRODUZIDO" : "EM_PRODUCAO";
   await tx.update(E.salesOrders).set({ productionStatus: st }).where(and(eq(E.salesOrders.id, salesOrderId), ne(E.salesOrders.status, "CANCELADO")));
 }
 
@@ -111,4 +111,110 @@ export async function syncOrderMeasurement(tx: Tx, tenantId: string, orderId: st
     date: so.approvedAt ?? so.issueDate, dueDate: so.deliveryDate, status: "MEDINDO", notes: `Aberta pelo pedido ${so.number} (tem montagem).` }).returning({ id: E.measurements.id });
   const items = await tx.select().from(E.salesOrderItems).where(eq(E.salesOrderItems.orderId, so.id)).orderBy(asc(E.salesOrderItems.position));
   if (items.length) await tx.insert(E.measurementItems).values(items.map((i, k) => ({ tenantId, measurementId: m.id, location: "A definir", itemId: i.itemId, qty: i.qty, notes: i.notes, position: k })));
+}
+
+// ------------------------------------------------------------------------------------
+// Pedido de venda → OPs (não há fila de decisão: pedido aprovado já entra em Ordens de produção)
+// ------------------------------------------------------------------------------------
+const GENERIC_PLACES = ["Montagem no cliente", "Retirada na fábrica", "Entrega no cliente", "Retira na fábrica"];
+
+/**
+ * Cria as OPs dos itens fabricados de um pedido aprovado que ainda não têm OP (uma por item).
+ * A fabricação pode começar sem a medição; a montagem é que depende dela.
+ */
+export async function autoOpsForOrder(tx: Tx, tenantId: string, orderId: string): Promise<number[]> {
+  const [so] = await tx.select().from(E.salesOrders).where(eq(E.salesOrders.id, orderId)).limit(1);
+  if (!so || so.status !== "APROVADO") return [];
+  const lines = await tx.select({ itemId: E.salesOrderItems.itemId, q: E.salesOrderItems.qty, type: E.items.type }).from(E.salesOrderItems)
+    .innerJoin(E.items, eq(E.items.id, E.salesOrderItems.itemId)).where(eq(E.salesOrderItems.orderId, orderId)).orderBy(asc(E.salesOrderItems.position));
+  const need = new Map<string, number>();
+  for (const l of lines) if (l.type === "PRODUTO_ACABADO" || l.type === "SEMIACABADO") need.set(l.itemId, (need.get(l.itemId) ?? 0) + Number(l.q));
+  const have = await tx.select({ itemId: E.productionOrders.itemId }).from(E.productionOrders).where(eq(E.productionOrders.salesOrderId, orderId));
+  for (const h of have) need.delete(h.itemId);
+  const out: number[] = [];
+  if (need.size) {
+    const st = await firstStage(tx);
+    const [m] = await tx.select({ work: E.measurements.work }).from(E.measurements).where(and(eq(E.measurements.salesOrderId, orderId), ne(E.measurements.status, "CANCELADA"))).limit(1);
+    const place = so.deliveryPlace && !GENERIC_PLACES.includes(so.deliveryPlace) ? so.deliveryPlace : null;
+    for (const [itemId, qty] of need) {
+      const number = await nextNumber(tx, tenantId, "production_order", E.productionOrders, E.productionOrders.number);
+      const [op] = await tx.insert(E.productionOrders).values({ tenantId, number, itemId, qty: String(qty), salesOrderId: so.id, partnerId: so.partnerId, stageId: st.id, startDate: so.approvedAt ?? so.issueDate,
+        needDate: so.deliveryDate, notes: so.internalNotes, work: place ?? m?.work ?? null }).returning({ id: E.productionOrders.id });
+      await copyBom(tx, tenantId, op.id, itemId, qty);
+      out.push(number);
+    }
+  }
+  if (out.length || have.length) await syncOrderProduction(tx, orderId);
+  else await tx.update(E.salesOrders).set({ productionStatus: "NAO_NECESSITA" }).where(eq(E.salesOrders.id, orderId));
+  return out;
+}
+
+/**
+ * Pedido voltando para proposta ou cancelado: apaga as OPs que ainda não foram mexidas.
+ * Devolve quantas OPs continuam (com produção, retirada, horas ou montagem).
+ */
+export async function removeUntouchedOps(tx: Tx, orderId: string): Promise<number> {
+  const ops = await tx.select({ id: E.productionOrders.id, kind: E.productionStages.kind, produced: E.productionOrders.qtyProduced,
+    used: sql<boolean>`(exists (select 1 from stock_movements x where x.production_order_id = "production_orders"."id")
+      or exists (select 1 from time_entries x where x.production_order_id = "production_orders"."id")
+      or exists (select 1 from production_reports x where x.production_order_id = "production_orders"."id")
+      or exists (select 1 from assemblies x where x.production_order_id = "production_orders"."id")
+      or exists (select 1 from production_order_components x where x.production_order_id = "production_orders"."id" and x.qty_done > 0))` })
+    .from(E.productionOrders).innerJoin(E.productionStages, eq(E.productionStages.id, E.productionOrders.stageId)).where(eq(E.productionOrders.salesOrderId, orderId));
+  let left = 0;
+  for (const o of ops) {
+    if (o.used || Number(o.produced) > 0 || o.kind === "andamento" || o.kind === "finalizada") { left++; continue; }
+    await tx.update(E.measurementItems).set({ productionOrderId: null }).where(eq(E.measurementItems.productionOrderId, o.id));
+    await tx.delete(E.productionOrders).where(eq(E.productionOrders.id, o.id));
+  }
+  return left;
+}
+
+/**
+ * Liga os locais medidos às OPs que o pedido já tem (a fabricação pode ter começado antes da medição).
+ * O que sobrar sem OP é gerado pelo botão “Gerar OPs” da medição.
+ */
+export async function linkMeasurementToOps(tx: Tx, measurementId: string) {
+  const [m] = await tx.select().from(E.measurements).where(eq(E.measurements.id, measurementId)).limit(1);
+  if (!m?.salesOrderId || m.status === "CANCELADA") return;
+  const lines = await tx.select().from(E.measurementItems).where(eq(E.measurementItems.measurementId, m.id)).orderBy(asc(E.measurementItems.position));
+  const ops = await tx.select({ o: E.productionOrders }).from(E.productionOrders).innerJoin(E.productionStages, eq(E.productionStages.id, E.productionOrders.stageId))
+    .where(and(eq(E.productionOrders.salesOrderId, m.salesOrderId), ne(E.productionStages.kind, "cancelada"))).orderBy(asc(E.productionOrders.number));
+  if (!ops.length) return;
+  const used = new Map<string, number>();
+  for (const l of lines) if (l.productionOrderId) used.set(l.productionOrderId, (used.get(l.productionOrderId) ?? 0) + Number(l.qty));
+  const added = new Map<string, Record<string, string>[]>();
+  for (const l of lines) {
+    if (l.productionOrderId || !l.itemId) continue;
+    const hit = ops.find(({ o }) => o.itemId === l.itemId && (!o.measurementId || o.measurementId === m.id) && Number(o.qty) - (used.get(o.id) ?? 0) >= Number(l.qty) - 1e-9);
+    if (!hit) continue;
+    used.set(hit.o.id, (used.get(hit.o.id) ?? 0) + Number(l.qty));
+    added.set(hit.o.id, [...(added.get(hit.o.id) ?? []), l.custom]);
+    await tx.update(E.measurementItems).set({ productionOrderId: hit.o.id }).where(eq(E.measurementItems.id, l.id));
+  }
+  if (!added.size) return;
+  const map = await measureToOpMapper(tx);
+  for (const [opId, customs] of added) {
+    const o = ops.find((x) => x.o.id === opId)!.o;
+    // só o que é igual em todos os locais da OP (ex.: mesma pintura) vai para os campos dela
+    const mapped = customs.map(map);
+    const common = Object.fromEntries(Object.entries(mapped[0] ?? {}).filter(([k, v]) => mapped.every((c) => c[k] === v)));
+    await tx.update(E.productionOrders).set({ measurementId: m.id, work: o.work ?? m.work, custom: { ...common, ...o.custom } }).where(eq(E.productionOrders.id, opId));
+  }
+}
+
+/** A montagem só começa depois da medição liberada (pedidos com montagem). Devolve o motivo do bloqueio ou null. */
+export async function measurementBlock(tx: Tx, op: { salesOrderId: string | null; measurementId: string | null }): Promise<string | null> {
+  const [so] = op.salesOrderId ? await tx.select({ asm: E.salesOrders.hasAssembly }).from(E.salesOrders).where(eq(E.salesOrders.id, op.salesOrderId)) : [];
+  const ms = so?.asm
+    ? await tx.select().from(E.measurements).where(and(eq(E.measurements.salesOrderId, op.salesOrderId!), ne(E.measurements.status, "CANCELADA")))
+    : op.measurementId ? await tx.select().from(E.measurements).where(eq(E.measurements.id, op.measurementId)) : [];
+  if (!so?.asm && !ms.length) return null;
+  // obra que já está em montagem (de antes desta regra) não é travada
+  if (op.salesOrderId) {
+    const [{ c }] = await tx.select({ c: sql<number>`count(*)::int` }).from(E.assemblies).innerJoin(E.productionOrders, eq(E.productionOrders.id, E.assemblies.productionOrderId)).where(eq(E.productionOrders.salesOrderId, op.salesOrderId));
+    if (c) return null;
+  }
+  if (ms.some((x) => x.status === "LIBERADA")) return null;
+  return ms.length ? `A montagem só começa depois da medição. Meça os locais e libere a medição ${ms[0].number}.` : "A montagem só começa depois da medição. Crie a medição deste pedido e libere.";
 }

@@ -1,1 +1,2 @@
-export { ProductionQueue as default } from "@/views/tenant/production";
+import { redirect } from "next/navigation";
+export default function Page() { redirect("/ops"); }

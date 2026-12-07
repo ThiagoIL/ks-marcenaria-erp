@@ -5,7 +5,7 @@ import { act, NO_ACCESS } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import * as E from "@/db/erp";
 import { nextNumber, ruleMsg, RuleError, stageIdFor } from "./common";
-import { syncOrderMeasurement } from "./production-common";
+import { autoOpsForOrder, removeUntouchedOps, syncOrderMeasurement } from "./production-common";
 import type { Tx } from "@/lib/db";
 import { docTotals, isDate, today } from "@/lib/dates";
 import type { ActionState } from "@/lib/action";
@@ -84,8 +84,8 @@ export async function saveSalesOrderAction(input: SOInput): Promise<ActionState 
         const [cur] = await tx.select().from(E.salesOrders).where(eq(E.salesOrders.id, id)).limit(1).for("update");
         if (!cur) throw new RuleError("Pedido não encontrado.");
         if (cur.status === "FATURADO") throw new RuleError("Pedido já faturado: para alterar, cancele a nota em Faturamento.");
-        const hasOp = (await tx.select({ id: E.productionOrders.id }).from(E.productionOrders).where(eq(E.productionOrders.salesOrderId, id)).limit(1)).length > 0;
-        if (d.status === "PROPOSTA" && hasOp) throw new RuleError("Este pedido já tem ordem de produção. Ele não pode voltar para proposta.");
+        const left = d.status === "APROVADO" ? 0 : await removeUntouchedOps(tx, id);
+        if (d.status === "PROPOSTA" && left) throw new RuleError("A produção deste pedido já começou. Ele não pode voltar para proposta.");
         const prod = d.status === "APROVADO" ? (cur.productionStatus ?? "PENDENTE") : d.status === "PROPOSTA" ? null : cur.productionStatus;
         await tx.update(E.salesOrders).set({ ...values, status: d.status, stageId: d.stageId || await stageIdFor(tx, d.status, cur.stageId), productionStatus: prod, approvedAt: d.status === "APROVADO" ? (cur.approvedAt ?? today()) : cur.approvedAt })
           .where(eq(E.salesOrders.id, id));
@@ -99,6 +99,7 @@ export async function saveSalesOrderAction(input: SOInput): Promise<ActionState 
       }
       await tx.insert(E.salesOrderItems).values(d.items.map((i, k) => ({ tenantId: s.tenant.id, orderId: id, itemId: i.itemId, qty: String(i.qty), price: String(i.price), discountPct: String(i.discountPct), notes: i.notes?.trim() || null, position: k })));
       await syncOrderMeasurement(tx, s.tenant.id, id);
+      await autoOpsForOrder(tx, s.tenant.id, id);
     });
   } catch (err) {
     return { error: ruleMsg(err) };
@@ -113,8 +114,8 @@ async function changeStatus(tx: Tx, id: string, status: Status, stageId?: string
       const [cur] = await tx.select().from(E.salesOrders).where(eq(E.salesOrders.id, id)).limit(1).for("update");
       if (!cur) throw new RuleError("Pedido não encontrado.");
       if (cur.status === "FATURADO") throw new RuleError("Pedido já faturado. Cancele a nota em Faturamento para reabrir.");
-      const ops = await tx.select({ id: E.productionOrders.id }).from(E.productionOrders).where(eq(E.productionOrders.salesOrderId, id)).limit(1);
-      if (status === "PROPOSTA" && ops.length) throw new RuleError("Este pedido já tem ordem de produção e não pode voltar para proposta.");
+      const left = status === "APROVADO" ? 0 : await removeUntouchedOps(tx, id);
+      if (status === "PROPOSTA" && left) throw new RuleError("A produção deste pedido já começou e ele não pode voltar para proposta.");
       if (status === "APROVADO") {
         const cf = await tx.select().from(E.customFields).where(and(eq(E.customFields.entity, "sales_order"), eq(E.customFields.active, true), eq(E.customFields.required, true)));
         const miss = cf.find((f) => !(cur.custom[f.id] ?? "").trim());
@@ -126,6 +127,7 @@ async function changeStatus(tx: Tx, id: string, status: Status, stageId?: string
         approvedAt: status === "APROVADO" ? (cur.approvedAt ?? today()) : cur.approvedAt,
       }).where(eq(E.salesOrders.id, id));
       await syncOrderMeasurement(tx, cur.tenantId, id);
+      await autoOpsForOrder(tx, cur.tenantId, id);
       return cur.number;
 }
 
@@ -136,7 +138,7 @@ export async function setSalesStatusAction(id: string, status: Status): Promise<
   try {
     const n = await s.tx((tx) => changeStatus(tx, id, status));
     await audit({ action: `pedido.${status.toLowerCase()}`, tenantId: s.tenant.id, userId: s.user.id, userEmail: s.user.email, entity: "pedido", entityId: id });
-    return { ok: true, message: status === "APROVADO" ? `Pedido ${n} aprovado e enviado para a produção.` : status === "CANCELADO" ? `Pedido ${n} cancelado.` : `Pedido ${n} voltou para proposta.` };
+    return { ok: true, message: status === "APROVADO" ? `Pedido ${n} aprovado. As ordens de produção foram criadas.` : status === "CANCELADO" ? `Pedido ${n} cancelado.` : `Pedido ${n} voltou para proposta.` };
   } catch (err) {
     return { error: ruleMsg(err) };
   }

@@ -6,58 +6,28 @@ import { audit } from "@/lib/audit";
 import * as E from "@/db/erp";
 import { avgCosts, balances, balanceOf, insertMovements, nextNumber, ruleMsg, RuleError } from "./common";
 import { opCosts } from "./production-costs";
-import { cleanCustom, copyBom, firstStage, syncOrderProduction } from "./production-common";
+import { autoOpsForOrder, cleanCustom, copyBom, firstStage, linkMeasurementToOps, measurementBlock, syncOrderProduction } from "./production-common";
 import { isDate, today } from "@/lib/dates";
 import type { ActionState } from "@/lib/action";
 import type { Tx } from "@/lib/db";
 
 // ------------------------------------------------------------------------------------
-// Fila de pedidos aprovados
+// Pedidos aprovados que ficaram sem OP (aprovados antes da geração automática, ou com a OP excluída)
 // ------------------------------------------------------------------------------------
-const genSchema = z.object({
-  orderId: z.string().max(64), lines: z.array(z.object({ itemId: z.string().max(64), qty: z.number().positive().max(1e9) })).min(1, "Marque pelo menos um item.").max(200),
-  workCenterId: z.string().max(64).optional().nullable(), responsibleId: z.string().max(64).optional().nullable(), priority: z.enum(["Baixa", "Normal", "Alta", "Urgente"]).default("Normal"),
-  needDate: z.string().optional().nullable(),
-});
-export async function generateOpsAction(input: z.input<typeof genSchema>): Promise<ActionState> {
+export async function generatePendingOpsAction(): Promise<ActionState> {
   const s = await act("producao");
   if (!s) return NO_ACCESS;
-  const p = genSchema.safeParse(input);
-  if (!p.success) return { error: p.error.issues[0]?.message ?? "Confira os itens." };
-  const d = p.data;
   try {
     const nums = await s.tx(async (tx) => {
-      const [so] = await tx.select().from(E.salesOrders).where(eq(E.salesOrders.id, d.orderId)).limit(1).for("update");
-      if (!so || so.status !== "APROVADO") throw new RuleError("O pedido precisa estar aprovado para gerar OP.");
-      const st = await firstStage(tx);
+      const orders = await tx.select({ id: E.salesOrders.id }).from(E.salesOrders).where(and(eq(E.salesOrders.status, "APROVADO"), eq(E.salesOrders.productionStatus, "PENDENTE"))).orderBy(asc(E.salesOrders.number));
       const out: number[] = [];
-      for (const l of d.lines) {
-        const number = await nextNumber(tx, s.tenant.id, "production_order", E.productionOrders, E.productionOrders.number);
-        const [op] = await tx.insert(E.productionOrders).values({ tenantId: s.tenant.id, number, itemId: l.itemId, qty: String(l.qty), salesOrderId: so.id, partnerId: so.partnerId, stageId: st.id,
-          workCenterId: d.workCenterId || null, responsibleId: d.responsibleId || null, priority: d.priority, startDate: today(), needDate: d.needDate && isDate(d.needDate) ? d.needDate : so.deliveryDate,
-          notes: so.internalNotes }).returning({ id: E.productionOrders.id });
-        await copyBom(tx, s.tenant.id, op.id, l.itemId, l.qty);
-        out.push(number);
-      }
-      await syncOrderProduction(tx, so.id);
+      for (const o of orders) out.push(...await autoOpsForOrder(tx, s.tenant.id, o.id));
       return out;
     });
-    await audit({ action: "op.gerada", tenantId: s.tenant.id, userId: s.user.id, userEmail: s.user.email, entity: "pedido", entityId: d.orderId, data: { ops: nums } });
-    return { ok: true, message: `${nums.length === 1 ? "OP" : "OPs"} ${nums.join(", ")} ${nums.length === 1 ? "criada" : "criadas"}.` };
+    return { ok: true, message: nums.length ? `${nums.length === 1 ? "OP criada" : `${nums.length} OPs criadas`}.` : "Nenhum item para produzir nesses pedidos." };
   } catch (err) {
     return { error: ruleMsg(err) };
   }
-}
-
-export async function noProductionAction(orderId: string, undo = false): Promise<ActionState> {
-  const s = await act("producao");
-  if (!s) return NO_ACCESS;
-  const r = await s.tx(async (tx) => {
-    if (undo) return tx.update(E.salesOrders).set({ productionStatus: "PENDENTE" }).where(and(eq(E.salesOrders.id, orderId), eq(E.salesOrders.productionStatus, "NAO_NECESSITA"))).returning({ n: E.salesOrders.number });
-    return tx.update(E.salesOrders).set({ productionStatus: "NAO_NECESSITA" }).where(and(eq(E.salesOrders.id, orderId), eq(E.salesOrders.productionStatus, "PENDENTE"))).returning({ n: E.salesOrders.number });
-  });
-  if (!r.length) return { error: "O pedido não está aguardando produção." };
-  return { ok: true, message: undo ? `Pedido ${r[0].n} voltou para a fila da produção.` : `Pedido ${r[0].n} marcado como sem necessidade de produção.` };
 }
 
 // ------------------------------------------------------------------------------------
@@ -297,6 +267,13 @@ export async function createAssemblyFromOpAction(input: z.input<typeof asmSchema
       const [{ sent }] = await tx.select({ sent: sql<number>`coalesce(sum(${E.assemblies.qty}), 0)::float` }).from(E.assemblies).where(eq(E.assemblies.productionOrderId, op.id));
       const free = Number(op.qtyProduced) - sent;
       if (d.qty > free + 1e-9) throw new RuleError(free > 0 ? `Só há ${free.toLocaleString("pt-BR")} produzidas ainda não enviadas para montagem.` : "Aponte a quantidade produzida na OP antes de enviar para a montagem.");
+      const block = await measurementBlock(tx, op);
+      if (block) throw new RuleError(block);
+      // medição liberada depois da OP: liga os locais medidos antes de montar a árvore
+      if (op.salesOrderId) {
+        for (const mm of await tx.select({ id: E.measurements.id }).from(E.measurements).where(and(eq(E.measurements.salesOrderId, op.salesOrderId), eq(E.measurements.status, "LIBERADA")))) await linkMeasurementToOps(tx, mm.id);
+        op.measurementId = (await tx.select({ m: E.productionOrders.measurementId }).from(E.productionOrders).where(eq(E.productionOrders.id, op.id)))[0]?.m ?? null;
+      }
       const [it] = await tx.select().from(E.items).where(eq(E.items.id, op.itemId));
       const [st] = await tx.select().from(E.assemblyStages).orderBy(asc(E.assemblyStages.position)).limit(1);
       const number = await nextNumber(tx, s.tenant.id, "assembly", E.assemblies, E.assemblies.number);

@@ -35,7 +35,7 @@ export async function deleteAssemblyAction(id: string): Promise<ActionState> {
   if (!s) return NO_ACCESS;
   await s.tx((tx) => tx.delete(E.assemblies).where(eq(E.assemblies.id, id)));
   await audit({ action: "montagem.excluida", tenantId: s.tenant.id, userId: s.user.id, userEmail: s.user.email, entity: "montagem", entityId: id });
-  return { ok: true, redirectTo: "/montagens?msg=Montagem%20exclu%C3%ADda." };
+  return { ok: true, redirectTo: "/producao/obras?msg=Montagem%20exclu%C3%ADda." };
 }
 
 const locSchema = z.object({ id: z.string().max(64).optional(), assemblyId: z.string().max(64), parentId: z.string().max(64).optional().nullable(), name: z.string().trim().min(1, "Informe o nome do local.").max(120),

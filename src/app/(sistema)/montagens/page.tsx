@@ -1,1 +1,2 @@
-export { AssembliesList as default } from "@/views/tenant/assemblies";
+import { redirect } from "next/navigation";
+export default function Page() { redirect("/producao/obras"); }

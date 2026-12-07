@@ -181,6 +181,18 @@ abrir `http://demo.localhost:3000`.
   - Corrigido: linha marcada na pesquisa de itens usava a classe `sel` (a mesma do campo de seleção) e desmontava a tabela;
     agora é `picked`.
 
+- **Quarto lote (dez/2026) — substitui partes dos anteriores:**
+  - **Não existe mais a fila “Pedidos a produzir”** (`/producao/pedidos` redireciona para `/ops`). Ao aprovar o pedido,
+    `autoOpsForOrder` cria uma OP por item fabricado (sem item fabricado → NAO_NECESSITA). Pedidos aprovados sem OP
+    (antigos ou com a OP excluída) aparecem num aviso na tela de OPs com “Gerar OPs” (`generatePendingOpsAction`).
+    Voltar para proposta/cancelar apaga as OPs ainda não mexidas (`removeUntouchedOps`).
+  - **Medição não bloqueia a fabricação, só a montagem** (`measurementBlock`); a OP leva a etiqueta “Aguardando medição”.
+    Ao liberar a medição, os locais são ligados às OPs que o pedido já tem (`linkMeasurementToOps`); “Gerar OPs” da medição
+    só cria o que sobrar. Obra que já tinha montagem antes dessa regra não é travada.
+  - **Obra** (`/producao/obras/<chave>`, `workKey` em `src/lib/work.ts`, tela `views/tenant/work.tsx`): resumo de medição,
+    produção e montagem, com a árvore da montagem, romaneios e apontamento dentro da obra. A lista `/montagens` saiu
+    (redireciona para obras); `/montagens/[id]` continua como detalhe.
+
 ## Próximos passos sugeridos
 - Emissão real de NF-e (provedor) quando for necessário.
 - Importação de cadastros por planilha (o leitor `src/lib/sheet.ts` já existe; usado em medições e OPs).

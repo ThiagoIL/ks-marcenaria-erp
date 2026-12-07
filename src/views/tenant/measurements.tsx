@@ -10,6 +10,7 @@ import { GenerateOpsButton, MeasurementGrid, MeasurementHeader, type CField } fr
 import { deleteMeasurementAction, setMeasurementStatusAction } from "@/server/measurement-actions";
 import { customNum, weightFieldId } from "@/server/production-common";
 import { fmtQty } from "@/lib/format";
+import { workKey } from "@/lib/work";
 import { fmtD, today } from "@/lib/dates";
 
 type SP = Record<string, string | undefined>;
@@ -123,7 +124,7 @@ export async function MeasurementPage({ params }: { params: Promise<{ id: string
         meta={[d.p?.n, d.so ? `Pedido ${d.so.n}` : null, m.address, `medida em ${fmtD(m.date)}`].filter(Boolean).join(" · ")}
         actions={<>
           <StatusBadge color={MEAS_ST[st].color} label={MEAS_ST[st].label} />
-          <BtnLink href={`/producao/obras?q=${encodeURIComponent(m.work)}`} icon="chart">Acompanhamento</BtnLink>
+          <BtnLink href={`/producao/obras/${workKey({ salesOrderId: m.salesOrderId, measurementId: m.id })}`} icon="chart">Ver obra</BtnLink>
           {s.edit && m.status === "MEDINDO" && <ActionButton className="btn btn-primary" confirm="Liberar a medição para a produção? Todos os locais precisam estar marcados como medidos." action={setMeasurementStatusAction.bind(null, m.id, "LIBERADA")}><Icon name="check" size={16} /> Liberar para produção</ActionButton>}
           {s.edit && m.status === "LIBERADA" && freeQty > 0 && <GenerateOpsButton measurementId={m.id} free={freeQty} noItem={free.filter((x) => !x.l.itemId).length} centers={L.centers.map((c) => [c.id, c.n])} team={L.team.map((t) => [t.id, t.n])} due={m.dueDate ?? ""} />}
           {s.edit && m.status !== "MEDINDO" && <ActionButton className="btn" action={setMeasurementStatusAction.bind(null, m.id, "MEDINDO")}>Reabrir medição</ActionButton>}

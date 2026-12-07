@@ -9,6 +9,7 @@ import { Icon } from "@/components/Icon";
 import { HBars, VBars } from "@/components/Charts";
 import { PrintButton } from "@/components/PrintButton";
 import { opUnitWeights } from "@/server/production-common";
+import { workKey } from "@/lib/work";
 import { fmtMoney, fmtQty } from "@/lib/format";
 import { addDays, diffDays, fmtD, fmtDM, isDate, today } from "@/lib/dates";
 
@@ -42,7 +43,8 @@ export async function WorksPage({ searchParams }: { searchParams: Promise<SP> })
       .from(E.productionOrders).innerJoin(E.productionStages, eq(E.productionStages.id, E.productionOrders.stageId)).where(sql`${E.productionStages.kind} <> 'cancelada'`);
     // toda venda com montagem é uma obra (aprovada ou já faturada)
     const sos = await tx.select({ o: E.salesOrders, cli: sql<string | null>`${cliOf}"sales_orders"."partner_id")` }).from(E.salesOrders)
-      .where(sql`${E.salesOrders.hasAssembly} and ${E.salesOrders.status} in ('APROVADO', 'FATURADO')`);
+      .where(sql`(${E.salesOrders.hasAssembly} and ${E.salesOrders.status} in ('APROVADO', 'FATURADO'))
+        or exists (select 1 from production_orders o join assemblies a on a.production_order_id = o.id where o.sales_order_id = "sales_orders"."id")`);
     return { meas, ops, sos };
   });
   const hoje = today();
@@ -57,7 +59,7 @@ export async function WorksPage({ searchParams }: { searchParams: Promise<SP> })
     const ops = d.ops.filter((x) => x.o.salesOrderId === o.id || ms.some((m) => m.m.id === x.o.measurementId));
     ops.forEach((x) => used.add(x.o.id));
     const place = o.deliveryPlace && !GENERIC.includes(o.deliveryPlace) ? o.deliveryPlace : null;
-    works.push({ key: `s${o.id}`, href: ms.length && !ops.length ? `/medicoes/${ms[0].m.id}` : `/pedidos/${o.id}`, title: place ?? ms[0]?.m.work ?? ops.find((x) => x.o.work)?.o.work ?? `Pedido ${o.number}`, client: cli,
+    works.push({ key: `s${o.id}`, href: `/producao/obras/${workKey({ salesOrderId: o.id })}`, title: place ?? ms[0]?.m.work ?? ops.find((x) => x.o.work)?.o.work ?? `Pedido ${o.number}`, client: cli,
       kind: `Pedido ${o.number}${ms.length ? ` · medição ${ms.map((m) => m.m.number).join(", ")}` : ""}`, due: o.deliveryDate,
       meas: ms.length ? { done: ms.reduce((a, m) => a + m.done, 0), tot: ms.reduce((a, m) => a + m.tot, 0) } : null, prod: prodOf(ops), asm: asmOf(ops), ops: ops.length, late: false });
   }
@@ -65,17 +67,18 @@ export async function WorksPage({ searchParams }: { searchParams: Promise<SP> })
     if (usedM.has(m.id)) continue;
     const ops = d.ops.filter((x) => x.o.measurementId === m.id && !used.has(x.o.id));
     ops.forEach((x) => used.add(x.o.id));
-    works.push({ key: `m${m.id}`, href: `/medicoes/${m.id}`, title: m.work, client: cli, kind: `Medição ${m.number}`, due: m.dueDate, meas: { done, tot }, prod: prodOf(ops), asm: asmOf(ops), ops: ops.length, late: false });
+    works.push({ key: `m${m.id}`, href: `/producao/obras/${workKey({ salesOrderId: m.salesOrderId, measurementId: m.id })}`, title: m.work, client: cli, kind: `Medição ${m.number}`, due: m.dueDate, meas: { done, tot }, prod: prodOf(ops), asm: asmOf(ops), ops: ops.length, late: false });
   }
   // OPs de venda sem montagem não são obra
   const soNoAsm = new Set(d.ops.filter((x) => x.o.salesOrderId && !d.sos.some((s2) => s2.o.id === x.o.salesOrderId)).map((x) => x.o.id));
   soNoAsm.forEach((x) => used.add(x));
   // OPs com obra informada, sem medição e sem pedido
   const byWork = new Map<string, typeof d.ops>();
-  for (const x of d.ops) if (!used.has(x.o.id) && x.o.work) byWork.set(x.o.work, [...(byWork.get(x.o.work) ?? []), x]);
+  // sem pedido e sem medição: agrupa pela obra; sem obra, só entra se tiver montagem
+  for (const x of d.ops) { const k = x.o.work ?? (N(x.aTot) > 0 ? `OP ${x.o.number}` : null); if (!used.has(x.o.id) && k) byWork.set(k, [...(byWork.get(k) ?? []), x]); }
   for (const [w, ops] of byWork) {
     const hasAsm = ops.some((x) => N(x.aTot) > 0);
-    works.push({ key: `w${w}`, href: `/ops?q=${encodeURIComponent(w)}&sit=todas&modo=lista`, title: w, client: ops[0].cli, kind: `${ops.length} ${ops.length === 1 ? "OP" : "OPs"}`,
+    works.push({ key: `w${w}`, href: `/producao/obras/${workKey({ id: ops[0].o.id })}`, title: w, client: ops[0].cli, kind: `${ops.length} ${ops.length === 1 ? "OP" : "OPs"}`,
       due: ops.map((x) => x.o.needDate).filter(Boolean).sort().pop() ?? null, meas: null, prod: prodOf(ops), asm: hasAsm ? asmOf(ops) : null, ops: ops.length, late: false });
   }
   const overall = (w: Work) => {

@@ -5,7 +5,7 @@ import { act, NO_ACCESS } from "@/lib/access";
 import { audit } from "@/lib/audit";
 import * as E from "@/db/erp";
 import { nextNumber, ruleMsg, RuleError } from "./common";
-import { cleanCustom, copyBom, fieldsOf, firstStage, measureToOpMapper, syncOrderProduction } from "./production-common";
+import { cleanCustom, copyBom, fieldsOf, firstStage, linkMeasurementToOps, measureToOpMapper, syncOrderProduction } from "./production-common";
 import { isDate, today } from "@/lib/dates";
 import type { ActionState } from "@/lib/action";
 
@@ -64,6 +64,7 @@ export async function setMeasurementStatusAction(id: string, status: "MEDINDO" |
         if (c) throw new RuleError("Esta medição já gerou OPs. Cancele as OPs antes.");
       }
       await tx.update(E.measurements).set({ status }).where(eq(E.measurements.id, id));
+      if (status === "LIBERADA") await linkMeasurementToOps(tx, id);
     });
   } catch (err) {
     return { error: ruleMsg(err) };
@@ -244,6 +245,7 @@ export async function generateOpsFromMeasurementAction(input: z.input<typeof gen
       const [m] = await tx.select().from(E.measurements).where(eq(E.measurements.id, d.measurementId)).limit(1).for("update");
       if (!m) throw new RuleError("Medição não encontrada.");
       if (m.status !== "LIBERADA") throw new RuleError("Libere a medição para a produção antes de gerar as OPs.");
+      await linkMeasurementToOps(tx, m.id);
       const lines = await tx.select().from(E.measurementItems).where(and(eq(E.measurementItems.measurementId, m.id), isNull(E.measurementItems.productionOrderId))).orderBy(asc(E.measurementItems.position));
       if (!lines.length) throw new RuleError("Todos os locais desta medição já estão em OP.");
       const noItem = lines.filter((l) => !l.itemId);

@@ -13,7 +13,7 @@ const LANES: [string, string][] = [["Comercial", "#1E3A5F"], ["Produção", "#C9
 // [raia, coluna, nome, endereço, módulo]
 const NODES: [number, number, string, string, ModuleKey | null][] = [
   [0, 0, "Clientes", "/clientes", "comercial"], [0, 1, "Pedidos de venda", "/pedidos", "comercial"], [0, 3, "Faturamento", "/faturamento", "comercial"],
-  [1, 1, "Pedidos a produzir", "/producao/pedidos", "producao"], [1, 2, "Ordens de produção", "/ops", "producao"], [1, 3, "Montagens", "/montagens", "producao"],
+  [1, 1, "Medição", "/medicoes", "producao"], [1, 2, "Ordens de produção", "/ops", "producao"], [1, 3, "Obras e montagem", "/producao/obras", "producao"],
   [2, 1, "Itens", "/itens", "itens"], [2, 2, "Estoque", "/estoque", "estoque"],
   [3, 1, "Solicitação de compra", "/compras/solicitacoes", "compras"], [3, 2, "Pedido de compra", "/compras/pedidos", "compras"],
   [4, 1, "Contas a pagar", "/financeiro/pagar", "financeiro"], [4, 2, "Fluxo de caixa", "/financeiro/fluxo", "financeiro"], [4, 3, "Contas a receber", "/financeiro/receber", "financeiro"],
@@ -34,7 +34,7 @@ function FlowSvg({ can }: { can: (m: ModuleKey) => boolean }) {
         {A(0, `M${R(0)} ${CY(0)}H${X(1) - 3}`)}
         {A(0, `M${R(1)} ${CY(0)}H${X(3) - 3}`)}
         {A(0, `M${CX(1)} ${NB(0)}V${NT(1) - 3}`)}
-        {/* produção: fila → OP → montagem → faturamento */}
+        {/* produção: medição → OP → obra/montagem → faturamento */}
         {A(1, `M${R(1)} ${CY(1)}H${X(2) - 3}`)}{A(1, `M${R(2)} ${CY(1)}H${X(3) - 3}`)}
         {A(1, `M${CX(3)} ${NT(1)}V${NB(0) + 3}`)}
         {/* estoque: itens → estoque; OP retira e devolve produção ao estoque */}
@@ -68,7 +68,7 @@ async function buildAlerts(s: Awaited<ReturnType<typeof page>>): Promise<Alert[]
         .where(sql`${E.productionOrders.needDate} < ${hoje} and ${E.productionStages.kind} not in ('finalizada','cancelada')`);
       for (const o of late) { const d = diffDays(o.need!, hoje); A.push({ mod: "producao", sev: 2, icon: "factory", t: `OP ${o.n} atrasada há ${d} ${d === 1 ? "dia" : "dias"}`, s: `${o.it} · ${o.st}`, href: `/ops/${o.id}`, k: d }); }
       const [{ q }] = await tx.select({ q: sql<number>`count(*)::int` }).from(E.salesOrders).where(and(eq(E.salesOrders.status, "APROVADO"), eq(E.salesOrders.productionStatus, "PENDENTE")));
-      if (q) A.push({ mod: "producao", sev: 1, icon: "factory", t: `${q} ${q === 1 ? "pedido aprovado aguarda" : "pedidos aprovados aguardam"} a produção`, s: "Decida se gera OP ou se não precisa de produção", href: "/producao/pedidos", k: q });
+      if (q) A.push({ mod: "producao", sev: 1, icon: "factory", t: `${q} ${q === 1 ? "pedido aprovado está" : "pedidos aprovados estão"} sem ordem de produção`, s: "Gere as OPs na tela de ordens de produção", href: "/ops", k: q });
       const asm = await tx.select({ id: E.assemblies.id, n: E.assemblies.number, name: E.assemblies.name, due: E.assemblies.dueDate }).from(E.assemblies).where(sql`${E.assemblies.completedAt} is null and ${E.assemblies.dueDate} < ${hoje}`);
       for (const a of asm) A.push({ mod: "producao", sev: 2, icon: "truck", t: `Montagem ${a.n} passou da previsão`, s: `${a.name} · previsão ${fmtD(a.due)}`, href: `/montagens/${a.id}`, k: diffDays(a.due!, hoje) });
       const pend = await tx.execute<{ id: string; name: string; c: number }>(sql`select a.id, a.name, count(*)::int c from assembly_locations l join assembly_stages st on st.id = l.stage_id join assemblies a on a.id = l.assembly_id where st.kind = 'pendencia' and a.completed_at is null group by a.id, a.name`);
