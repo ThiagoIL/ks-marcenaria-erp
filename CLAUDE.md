@@ -193,6 +193,13 @@ abrir `http://demo.localhost:3000`.
     produção e montagem, com a árvore da montagem, romaneios e apontamento dentro da obra. A lista `/montagens` saiu
     (redireciona para obras); `/montagens/[id]` continua como detalhe.
 
+- **Dashboards refeitos (dez/2026)**: `/dashboards?t=comercial|producao|estoque|financeiro&m=AAAA-MM`. Sempre compara o
+  mês escolhido com o anterior (mês corrente: só os mesmos dias, `period()` em `src/lib/dash.ts`, com testes). Cada área tem
+  cartões com variação e linha de 12 meses, gráfico mês a mês, ritmo acumulado, tabela “Mês a mês” e análises próprias (funil,
+  meta de pontualidade 90%, mapa de horas, curva ABC, cobertura, idade das contas a receber, saldo projetado).
+  Gráficos em `src/components/dash/` (charts.tsx no navegador; blocks.tsx no servidor); cores em `.viz` no globals.css.
+  `components/Charts.tsx` continua usado no financeiro e nos relatórios da produção.
+
 ## Próximos passos sugeridos
 - Emissão real de NF-e (provedor) quando for necessário.
 - Importação de cadastros por planilha (o leitor `src/lib/sheet.ts` já existe; usado em medições e OPs).
