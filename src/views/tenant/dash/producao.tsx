@@ -4,7 +4,7 @@ import * as E from "@/db/erp";
 import { byMonth, cumulative, monthShort, type Period } from "@/lib/dash";
 import { addDays, diffDays, fmtD, fmtDM, today } from "@/lib/dates";
 import { Columns, Lines } from "@/components/dash/charts";
-import { Card, Composition, Grid, Heatmap, Meter, MonthTable, Ranking, Stat, Stats } from "@/components/dash/blocks";
+import { Card, Grid, Heatmap, MonthTable, Ranking, Stat, Stats } from "@/components/dash/blocks";
 
 const N = (v: unknown) => Number(v ?? 0);
 const META_PRAZO = 90;
@@ -43,14 +43,6 @@ export async function DashProd({ s, p }: { s: PageCtx; p: Period }) {
   const hMes = byMonth(d.times, p.months, (x) => x.t.date, (x) => N(x.t.hours));
   const cMes = byMonth(d.times, p.months, (x) => x.t.date, (x) => N(x.t.hours) * N(x.cost));
   const atrasadas = open.filter((o) => o.o.needDate && o.o.needDate < hoje);
-  const prazo = (de: number, ate: number) => open.filter((o) => o.o.needDate && o.o.needDate >= addDays(hoje, de) && o.o.needDate <= addDays(hoje, ate)).length;
-  const faixas = [
-    { l: "Atrasadas", v: atrasadas.length, color: "var(--bad)" },
-    { l: "Vencem em até 7 dias", v: prazo(0, 7), color: "var(--v2)" },
-    { l: "De 8 a 30 dias", v: prazo(8, 30), color: "var(--v1)" },
-    { l: "Mais de 30 dias", v: prazo(31, 3650), color: "var(--v3)" },
-    { l: "Sem data", v: open.filter((o) => !o.o.needDate).length, color: "var(--vctx)" },
-  ];
   // mapa de calor: horas por pessoa nas últimas 8 semanas (até o fim do mês escolhido)
   const fim = p.m === hoje.slice(0, 7) ? hoje : `${p.m}-${String(p.dia).padStart(2, "0")}`;
   const semanas = Array.from({ length: 8 }, (_, i) => addDays(fim, -7 * (7 - i) - 6));
@@ -76,16 +68,12 @@ export async function DashProd({ s, p }: { s: PageCtx; p: Period }) {
         <Stat label="OPs em aberto" fmt="int" value={open.length} note={`${atrasadas.length} atrasadas`} alert={atrasadas.length > 0} />
       </Stats>
       <Grid>
-        <Card title="Pontualidade no mês" hint={`meta ${META_PRAZO}%`}>
-          <Meter value={pct(cur)} target={META_PRAZO} caption={`${cur.filter(onTime).length} de ${cur.length} OPs entregues até a data de necessidade`} />
-        </Card>
         <Card span={2} title="OPs concluídas mês a mês" hint="no prazo e com atraso">
           <Columns stack labels={labels} fmt="int" label="OPs concluídas por mês" series={[{ name: "No prazo", tone: "good", values: okMes }, { name: "Com atraso", tone: "bad", values: lateMes }]} />
         </Card>
         <Card title="Ritmo do mês" hint="OPs concluídas acumuladas">
           <Lines labels={dias} fmt="int" area label="OPs concluídas acumuladas contra o mês anterior" series={[{ name: monthShort(p.m), tone: "s1", values: atual }, { name: monthShort(p.prev), tone: "ctx", values: anterior }]} />
         </Card>
-        <Card title="Prazo das OPs em aberto" hint={`${open.length} OPs hoje`}><Composition fmt="int" parts={faixas} /></Card>
         <Card title="OPs em aberto por etapa" hint="na ordem do processo">
           <div className="vz-pipe">
             {d.stages.filter((x) => x.kind !== "finalizada" && x.kind !== "cancelada").map((x) => {

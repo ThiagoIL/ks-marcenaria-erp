@@ -66,7 +66,6 @@ export async function DashCom({ s, p }: { s: PageCtx; p: Period }) {
             { l: "Faturados", n: emCur.filter((x) => x.o.status === "FATURADO").length, v: sum(emCur.filter((x) => x.o.status === "FATURADO"), total) },
           ]} />
         </Card>
-        <Card title="Clientes que mais compraram" hint="no mês"><Ranking fmt="money" rows={rank((x) => x.cli)} /></Card>
         <Card title="Vendas por vendedor" hint="no mês"><Ranking fmt="money" rows={rank((x) => x.o.salespersonName || "Sem vendedor").map((r) => ({ ...r, tone: "s3" as const }))} /></Card>
         <Card span={3} title="Produtos mais vendidos" hint="quantidade no mês">
           <Ranking fmt="int" share={false} rows={[...prods].map(([l, r]) => ({ l, v: r.v, prev: r.prev, tone: "s4" as const }))} />

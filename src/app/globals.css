@@ -278,7 +278,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 .nav-sub a[aria-current="page"]{color:#fff;font-weight:600}
 .nav-sub a[aria-current="page"]::before{content:"";position:absolute;left:34px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--amber)}
 .nav-soon{margin:8px 18px 0;padding:10px 0;border-top:1px solid #2A4A73;font-size:12px;color:var(--rail-muted);line-height:1.5}
-.subtabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:-4px 0 18px;overflow-x:auto}
+.subtabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:-4px 0 18px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.subtabs::-webkit-scrollbar{display:none}
 .subtabs a{padding:8px 14px 9px;text-decoration:none;color:var(--muted);border-bottom:2px solid transparent;font-weight:600;font-size:13.5px;white-space:nowrap;margin-bottom:-1px}
 .subtabs a:hover{color:var(--ink)}
 .subtabs a[aria-current="page"]{color:var(--ink);border-bottom-color:var(--amber)}
@@ -872,7 +872,7 @@ select.sup-fab,select.sup-est{height:32px;font-size:13px;min-width:160px}
 .vz-month strong{display:inline-block;min-width:150px;text-align:center;font-size:14.5px}
 .vz-month [aria-disabled]{opacity:.35;pointer-events:none}
 .vz-tabs{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:16px}
-.vz-tabs nav{display:flex;gap:4px;overflow-x:auto}
+.vz-tabs nav{display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.vz-tabs nav::-webkit-scrollbar{display:none}
 .vz-tabs a{display:flex;align-items:center;gap:8px;padding:10px 14px;text-decoration:none;color:var(--muted);font-weight:700;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
 .vz-tabs a:hover{color:var(--ink)}
 .vz-tabs a[aria-current]{color:var(--ink);border-bottom-color:var(--brand)}
@@ -897,7 +897,7 @@ select.sup-fab,select.sup-est{height:32px;font-size:13px;min-width:160px}
 .vz-card.s2{grid-column:span 2}.vz-card.s3{grid-column:1/-1}
 @media (max-width:1150px){.vz-grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.vz-card.s2{grid-column:1/-1}}
 @media (max-width:760px){.vz-grid3{grid-template-columns:minmax(0,1fr)}.vz-card.s2,.vz-card.s3{grid-column:auto}}
-.vz-scroll{overflow-x:auto}
+.vz-scroll{overflow-x:auto;overflow-y:hidden}
 /* gráficos */
 .vz-box{position:relative}
 .vz-grid{stroke:var(--line-2)}

@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import type { PageCtx } from "@/lib/access";
 import * as E from "@/db/erp";
 import { byMonth, daysIn, monthShort, type Period } from "@/lib/dash";
-import { addDays, diffDays, fmtDM, today } from "@/lib/dates";
+import { addDays, fmtDM, today } from "@/lib/dates";
 import { accountBalances, weeklyFlow } from "@/server/finance-queries";
 import { Columns, Diverging, Lines } from "@/components/dash/charts";
 import { Card, Grid, MonthTable, Ranking, Stat, Stats } from "@/components/dash/blocks";
@@ -34,16 +34,6 @@ export async function DashFin({ s, p }: { s: PageCtx; p: Period }) {
   const total = (rows: typeof d.open) => rows.reduce((a, x) => a + N(x.t.amount), 0);
   const p30 = d.open.filter((x) => x.t.kind === "PAGAR" && x.t.dueDate <= addDays(hoje, 30));
   const inad = total(aReceber) ? (total(vencidos) / total(aReceber)) * 100 : null;
-  // idade das contas a receber vencidas
-  const idade = (min: number, max: number) => total(vencidos.filter((x) => { const k = diffDays(x.t.dueDate, hoje); return k >= min && k <= max; }));
-  const faixas = [
-    { l: "A vencer", v: total(aReceber.filter((x) => x.t.dueDate >= hoje)), tone: "s1" },
-    { l: "Vencido 1 a 15 dias", v: idade(1, 15), tone: "s2" },
-    { l: "Vencido 16 a 30 dias", v: idade(16, 30), tone: "s2" },
-    { l: "Vencido 31 a 60 dias", v: idade(31, 60), tone: "bad" },
-    { l: "Vencido há mais de 60", v: idade(61, 36500), tone: "bad" },
-  ];
-  const fMax = Math.max(...faixas.map((f) => f.v), 1);
   const cats = new Map<string, { v: number; prev: number }>();
   for (const x of pag) { const k = x.cat ?? "Sem categoria"; const r = cats.get(k) ?? { v: 0, prev: 0 }; if (p.inCur(date(x))) r.v += amt(x); else if (p.inPrev(date(x))) r.prev += amt(x); cats.set(k, r); }
   const devedores = new Map<string, number>(); for (const x of aReceber) devedores.set(x.p ?? "Sem cliente", (devedores.get(x.p ?? "Sem cliente") ?? 0) + N(x.t.amount));
@@ -66,9 +56,6 @@ export async function DashFin({ s, p }: { s: PageCtx; p: Period }) {
         <Card title="Resultado de cada mês" hint="recebido menos pago"><Diverging labels={labels} values={resMes} fmt="money" name="Resultado" label="Resultado de caixa por mês" /></Card>
         <Card span={2} title="Saldo projetado" hint="próximas 8 semanas, pelas contas em aberto">
           <Lines labels={["hoje", ...semanas]} fmt="money" area every={2} label="Saldo projetado por semana" series={[{ name: "Saldo", tone: "s1", values: [d.flow.start, ...d.flow.weeks.map((w) => w.saldo)] }]} />
-        </Card>
-        <Card title="Contas a receber por idade" hint="em aberto hoje">
-          <ol className="vz-rank">{faixas.map((f) => <li key={f.l}><div className="vz-rank-h"><span>{f.l}</span><b>{f.v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</b></div><div className="vz-track"><i className={f.tone} style={{ width: `${(f.v / fMax) * 100}%` }} /></div></li>)}</ol>
         </Card>
         <Card title="Despesas por categoria" hint="pago no mês"><Ranking fmt="money" rows={[...cats].map(([l, r]) => ({ l, v: r.v, prev: r.prev, tone: "s2" as const }))} /></Card>
         <Card title="Maiores saldos a receber" hint="em aberto"><Ranking fmt="money" rows={[...devedores].map(([l, v]) => ({ l, v, tone: "s3" as const }))} /></Card>
